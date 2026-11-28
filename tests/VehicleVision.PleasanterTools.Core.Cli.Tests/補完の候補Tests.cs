@@ -79,16 +79,21 @@ public sealed class 補完の候補Tests
     public async Task 時間を超えたら取り消しの合図を出して空を返す()
     {
         var token = CancellationToken.None;
+        // 提供元はスレッドプールで走るので、負荷が高いと時間切れまでに始まらないことがある。
+        // 始まったことを待ってから合図を調べる（始まるのが遅れても、取り消しの合図は時間切れで出ている）
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var stopwatch = Stopwatch.StartNew();
         var result = await Complete(Settings(async (_, _, cancellationToken) =>
         {
             token = cancellationToken;
+            started.SetResult();
             await Task.Delay(TimeSpan.FromSeconds(30), CancellationToken.None);
             return ["late"];
         }, TimeSpan.FromMilliseconds(200)));
         stopwatch.Stop();
         Assert.Empty(result);
         Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(10), $"took {stopwatch.Elapsed}");
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(30));
         Assert.True(token.IsCancellationRequested);
     }
 
