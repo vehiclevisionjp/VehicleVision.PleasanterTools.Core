@@ -80,7 +80,8 @@ public sealed class 補完の候補Tests
     {
         var token = CancellationToken.None;
         // 提供元はスレッドプールで走るので、負荷が高いと時間切れまでに始まらないことがある。
-        // 始まったことを待ってから合図を調べる（始まるのが遅れても、取り消しの合図は時間切れで出ている）
+        // 始まったことを待ってから合図を調べる（始まるのが遅れても、取り消しの合図は時間切れで出ていて、
+        // 時間切れで戻った後に始まった提供元にも、その（取り消し済みの）合図が渡る）
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var stopwatch = Stopwatch.StartNew();
         var result = await Complete(Settings(async (_, _, cancellationToken) =>
@@ -116,9 +117,19 @@ public sealed class 補完の候補Tests
     {
         using var cancellation = new CancellationTokenSource();
         await cancellation.CancelAsync();
+        var called = false;
         var result = await Completion.CompleteAsync(
-            CompletionTestTool.Spec, Settings(Returns("orders")), "table", "", cancellation.Token);
+            CompletionTestTool.Spec,
+            Settings((_, _, _) =>
+            {
+                called = true;
+                return Task.FromResult<IReadOnlyList<string>>(["orders"]);
+            }),
+            "table",
+            "",
+            cancellation.Token);
         Assert.Empty(result);
+        Assert.False(called);
     }
 
     [Fact]
