@@ -155,7 +155,7 @@ preview.14 までの API からは破壊的変更で、0.1.0 はその後の形�
 |---|---|---|
 | `new PasswordHasher()` | `v1$反復$塩$ハッシュ` の 32・64 バイト | 同じ書式の PBKDF2-HMAC-SHA512、210000 回・塩 16 バイト・ハッシュ 64 バイト |
 | `new TotpService()` | 空白と ASCII ハイフンを除いた 6 桁の ASCII 数字、前後 1 枠 | 20 バイトの Base32 共有鍵、要素別にエスケープした登録 URI |
-| `new SecretProtector(base64Key)`（本体は `Core.Security`。`Core.Web` の同名の型は互換の委譲） | 文脈つき `v1:`・`v2$`、文脈なしの旧 `v1$` | `Protect(plaintext, context)` による文脈必須の `v2$` のみ |
+| `new SecretProtector(base64Key)`（本体は `Core.Security`。`Core.Web` の同名の型は互換の委譲で、次の版から非推奨。1.0.0 までに削除） | 文脈つき `v1:`・`v2$`、文脈なしの旧 `v1$` | `Protect(plaintext, context)` による文脈必須の `v2$` のみ |
 
 パスワードは空・null を生成時に拒否し、検証時は不一致にします。保存値の反復は符号・空白なしの正数、
 塩は非空です。照合成功時に、回数が現行未満かハッシュが 32 バイトなら `NeedsRehash` を返します。
