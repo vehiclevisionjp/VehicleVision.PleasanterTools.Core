@@ -241,6 +241,65 @@ Core 側の出力・終了コード・状態確認の副作用は
 7. Core に移した単体試験は重複を削除してよい。アプリの設定保存・多言語・認証・固有スキーマの結合試験は残し、
    各アプリでビルドと試験を実行する。追随完了を Issue #83 と移行状況の表に残す
 
+## 共有レート制限（Issue #143）
+
+AtomFeed・CalendarFeed の `SharedRateLimiting.cs`（144・145 行。2026-11-29 参照、各 `develop`）を Core.Web へ移した。
+差は、フィルタが回数と窓を固定値で受けるか（A）、設定の枠の名前で要求のたびに引くか（C）だけだった。
+両方を受けられるようにした。**案 A**（2026-11-29 のユーザー判断）: Core.Web と Core.Data は互いに参照しないので、
+Core.Web に数えの抽象を置き、Core.Data の `RateLimitStore` への接続はアプリが書く。
+
+```mermaid
+flowchart LR
+    Filter["SharedRateLimitFilter"] --> Limiter["SharedRateLimiter"]
+    Limiter --> Counter["IRateLimitCounter（Core.Web）"]
+    Bridge["アプリの橋渡し"] -.->|実装| Counter
+    Bridge --> Store["IRateLimitStore（Core.Data）"]
+```
+
+| 型／入口 | 役割 |
+|---|---|
+| `IRateLimitCounter` | `HitAsync(key, window, ct)`。`IRateLimitStore.HitAsync` と同じ形 |
+| `SharedRateLimiter` | 固定窓の判定（`CheckAsync`）。数えが失敗したら**この台だけの数えへ落とす**（取り消しは伝える）。窓は 1 秒以上 |
+| `RateLimitDecision` / `SharedRateLimitPolicy` | 判定の結果 / 回数と窓 |
+| `SharedRateLimitFilter` | エンドポイントフィルタ。鍵は `{policy}:{接続元 IP}`。超えたら 429 と `Retry-After`（1 秒以上） |
+| `AddSharedRateLimiter()` / `RequireSharedRateLimit(...)` | 判定器の登録（`TimeProvider` が無ければ追加）/ エンドポイントへの掛け方（固定値版と、サービスから引く版） |
+
+**移さなかったもの:** `RateLimitPurgeService`（古い行の掃除）。保管先に直接触るので Core.Data の側の関心で、
+アプリに残す（必要になれば別の Issue で Core.Data へ）。枠の名前（`adminLogin` など）・回数・窓・`RequireAdminLoginRateLimit` などの
+アプリ固有の拡張はアプリに残す。
+
+### 各アプリが置き換える手順（A・C。Core の公開後）
+
+1. Core.Web を、このリリース（0.5.0 の予定）へ揃える
+2. 橋渡しを書いて登録する
+
+    ```csharp
+    sealed class StoreRateLimitCounter(IRateLimitStore store) : IRateLimitCounter
+    {
+        public Task<int> HitAsync(string key, long window, CancellationToken cancellationToken = default) =>
+            store.HitAsync(key, window, cancellationToken);
+    }
+
+    services.AddSingleton<IRateLimitCounter, StoreRateLimitCounter>();
+    services.AddSharedRateLimiter();
+    ```
+
+3. アプリの `SharedRateLimiter`・`SharedRateLimitFilter`・`RateLimitDecision` を消し、
+   名前空間を `VehicleVision.PleasanterTools.Core.Web` へ。
+   `SharedRateLimits` の拡張は `RequireSharedRateLimit(policy, ...)` の呼び出しに変える
+    - A: `RequireSharedRateLimit(AdminLogin, AdminLoginLimit, TimeSpan.FromMinutes(5))`
+    - C: `RequireSharedRateLimit(policy, sp => ToPolicy(sp.GetRequiredService<FixedParameters>().Policy(name)))`
+      （`ToPolicy` は `FixedParameters` の枠を `SharedRateLimitPolicy(Limit, Window)` へ変えるアプリ側の 1 行）
+4. `RateLimitPurgeService` はそのまま残す（`IRateLimitStore` を使う）
+5. **数えの鍵（`{policy}:{IP}`）と窓の計算は同じなので、DB の行は引き継がれる。**
+   登録していた `SharedRateLimiter` の `AddSingleton` は `AddSharedRateLimiter()` に置き換える（二重登録しない）
+6. 試験は Core へ移したので、アプリの判定器の単体試験は消してよい。結合試験（429・`Retry-After`）は残す
+
+### 確かめたこと
+
+`SharedRateLimitingTests`（Core.Web.Tests）: 回数・窓の切替・`Retry-After`・接続元と枠ごとの別数え・不調時の台だけの数え・取り消しの伝播・関数での回数の解決・登録。
+`dotnet build -c Release` は警告 0、Web.Tests は 651 件成功。各アプリでの置き換えと実 DB（4 RDBMS）での通し試験は**未確認**。
+
 ## 確かめたこと・確かめていないこと
 
 - **確かめた:** Q の単体試験（本人確認・代わりの経路・所属・時間切れ）を Core へ移して通した。DI の登録（cookie を覚えない・
