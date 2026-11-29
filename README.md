@@ -12,7 +12,7 @@ PleasanterTools は、ノーコード／ローコード業務基盤 [Pleasanter]
 Core は共通部品で、[Core.Data][nuget-data]・[Core.Mail][nuget-mail]・[Core.Web][nuget-web]・
 [Core.Contracts][nuget-contracts]・[Core.Cli][nuget-cli]・[Core.Security][nuget-security] と、試験用の
 [Core.Web.Testing][nuget-testing]・[Core.Cli.Testing][nuget-cli-testing] を nuget.org で公開しています
-（安定版 0.4.0。1.0.0 未満のため互換は保証しません）。
+（安定版 0.4.1。1.0.0 未満のため互換は保証しません）。
 
 ### ファミリーの一覧
 
@@ -34,7 +34,7 @@ Core は共通部品で、[Core.Data][nuget-data]・[Core.Mail][nuget-mail]・[C
 | [DotNetClient][repo-dotnetclient] | Pleasanter の標準 Web API を呼ぶ .NET クライアント | ライブラリ | LGPL | 開発中 | なし |
 | [FeedIngest][repo-feedingest] | RSS / Atom をインポートし、Pleasanter のレコードを作成・更新 | ツール | AGPL | 開発中 | なし |
 | [MailIngest][repo-mailingest] | POP3 / IMAP のメールをインポートし、Pleasanter のレコードを作成・更新 | ツール | [デュアル][license-mailingest] | 開発中 | なし |
-| [Core][repo-core] | 各ツールの DB・メール・Web・CLI・契約テストの共通部品 | ライブラリ | [デュアル][license-core] | v0.4.0 | 提供元 |
+| [Core][repo-core] | 各ツールの DB・メール・Web・CLI・契約テストの共通部品 | ライブラリ | [デュアル][license-core] | v0.4.1 | 提供元 |
 | Template（社内テンプレート） | 新しいツールのひな形と共通の開発運用を提供 | ツール | AGPL | 開発中（社内用） | なし |
 
 ### 名前の付け方
@@ -181,13 +181,15 @@ nuget.org へ配布します（`VehicleVision.PleasanterTools.Core.` で始ま�
 （`nuget.config` の追加も、トークンも要りません）。
 
 ```xml
-<PackageReference Include="VehicleVision.PleasanterTools.Core.Mail" Version="0.4.0" />
+<PackageReference Include="VehicleVision.PleasanterTools.Core.Mail" Version="0.4.1" />
 ```
 
 - 公開は、タグ `vX.Y.Z` の push で `release.yml` が行います（Trusted Publishing。API キーは持ちません）。
   手順は [`_documents/リリース手順書.md`][release-guide]
 - **nuget.org に出した版は削除できません**（非推奨にできるだけ）。壊したまま出すより、出さない方が安い
-- **安定版 0.4.0 を 2026-11-29 に公開しました**（タグ `v0.4.0`。パッケージ 8 本はすべて同じ版）。
+- **安定版 0.4.1 を 2026-11-29 に公開しました**（タグ `v0.4.1`。パッケージ 8 本はすべて同じ版）。
+  `Core.Cli` の補完で、提供元が時間切れの後に始まると呼ばれない不具合を直しました。公開 API の変更はありません。
+- 安定版 0.4.0 を 2026-11-29 に公開しました（タグ `v0.4.0`。パッケージ 8 本はすべて同じ版）。
   新パッケージ `Core.Security`（秘密の暗号化 `SecretProtector`。ASP.NET Core に依存しない）を追加しました。
   `Core.Web` の `SecretProtector` は、これへ委譲する互換の型として残しています（既存の利用側は壊れません）。
   `Core.Data` 経由で、SQL Server のドライバ（`Microsoft.Data.SqlClient` 8）と 11.x 世代の依存（Npgsql・SQLite など）が届きます。
