@@ -93,10 +93,20 @@ public static class Completion
                 return [];
             }
 
+            if (cancellationToken.IsCancellationRequested)
+            {
+                // 取り消し済みなら提供元を呼ばない（呼ぶと、先に終わった提供元の結果と取り消しが競う）
+                return [];
+            }
+
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             linked.CancelAfter(settings.Timeout);
+            // 提供元が始まるのがスレッドプールの混雑で遅れ、時間切れで戻って linked を破棄した後になっても、
+            // 提供元へ（取り消し済みの）合図を渡せるよう、破棄前に取り出しておく。
+            // 破棄済みの linked.Token は ObjectDisposedException になり、提供元が呼ばれないまま例外が握りつぶされる
+            var providerToken = linked.Token;
             // 同期的に長く待つ提供元でも制限を守れるよう、別のスレッドで走らせる。取り消しを無視する提供元も待たない
-            var work = Task.Run(() => settings.Provider(option.Name, currentWord, linked.Token), CancellationToken.None);
+            var work = Task.Run(() => settings.Provider(option.Name, currentWord, providerToken), CancellationToken.None);
             var finished = await Task.WhenAny(work, Task.Delay(settings.Timeout, cancellationToken)).ConfigureAwait(false);
             if (finished != work)
             {
