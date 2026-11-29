@@ -75,7 +75,7 @@ DotNetClient をアプリへ組み込んで広く使ってもらうための選�
 | `VehicleVision.PleasanterTools.Core.Data` | DB 接続・方言差・暗号化検査・マイグレーションと排他・適用／状態確認のコマンド |
 | `VehicleVision.PleasanterTools.Core.Web` | Pleasanter の cookie による本人確認、SSO・SAML の設定の読み取りと検証、パスワード・TOTP・秘密の暗号化・復旧コード・招待・権限表 |
 | `VehicleVision.PleasanterTools.Core.Contracts` | 製品群で共通の値（終了コードの値・`VVPT_PLEASANTER_*` の環境変数名）。定数だけで、処理を持たない |
-| `VehicleVision.PleasanterTools.Core.Security` | 秘密の暗号化（`SecretProtector`。AES-256-GCM・`v2$` 書式）。BCL だけに依存し、ASP.NET Core を持たない CLI からも参照できる。0.4.0 から公開。`Core.Web` の `SecretProtector` は、これへ委譲する互換の型 |
+| `VehicleVision.PleasanterTools.Core.Security` | 秘密の暗号化（`SecretProtector`。AES-256-GCM・`v2$` 書式）と、鍵ファイルへの安全な書き出し（`SecretKeyFile`・`SecretKeyCommand`。次の版 0.5.0 から）。BCL だけに依存し、ASP.NET Core を持たない CLI からも参照できる。0.4.0 から公開。`Core.Web` の `SecretProtector` は、これへ委譲する互換の型 |
 | `VehicleVision.PleasanterTools.Core.Cli` | CLI の共通部品（共通のオプション・出力・終了コードの合成・環境変数と API キーの読み取り・シェル補完）。[CLI の共通仕様書][cli-spec] |
 | `VehicleVision.PleasanterTools.Core.Web.Testing` | 試験用。管理画面の HTTP 契約の xUnit 基底クラス。C1〜C5 は 0.1.0 に含まれる。追加の安全性契約は未公開 |
 | `VehicleVision.PleasanterTools.Core.Cli.Testing` | 試験用。CLI の契約テストの xUnit 基底クラス（ヘルプ・エラーの ASCII、結果の出力先、終了コード表など）。各ツールが自分のテストで回す |
