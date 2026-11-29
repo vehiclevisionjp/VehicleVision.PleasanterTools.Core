@@ -1,3 +1,7 @@
+// この試験は、非推奨（[Obsolete]）にした委譲型が、削除されるまで従来どおり動くことを確かめるためのもの。
+// 委譲型そのものを使うので CS0618 は意図どおり。委譲型を削除するときに、この試験ごと消す（Issue #234）。
+#pragma warning disable CS0618
+
 namespace VehicleVision.PleasanterTools.Core.Web.Tests;
 
 /// <summary>
