@@ -19,8 +19,6 @@
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
     <PackageReference Include="MySqlConnector" />
     <PackageReference Include="Npgsql" />
-    <!-- 推移的依存（Microsoft.Data.SqlClient 経由）の脆弱性の修正版へ固定する -->
-    <PackageReference Include="System.Security.Cryptography.Pkcs" />
   </ItemGroup>
 
   <ItemGroup>

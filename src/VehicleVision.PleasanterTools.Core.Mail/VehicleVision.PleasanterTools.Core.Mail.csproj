@@ -12,7 +12,6 @@
          **送信先ごとの純正 SDK は足さない**（HTTPS の経路だけ、マネージド ID で
          秘密を保管しないために下の 2 つを持つ） -->
     <PackageReference Include="MailKit" />
-    <PackageReference Include="System.Security.Cryptography.Pkcs" />
     <PackageReference Include="AWSSDK.SimpleEmailV2" />
     <PackageReference Include="Azure.Communication.Email" />
     <PackageReference Include="Azure.Identity" />
