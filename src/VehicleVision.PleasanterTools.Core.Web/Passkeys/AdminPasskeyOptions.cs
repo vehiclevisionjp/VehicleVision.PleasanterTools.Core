@@ -56,6 +56,12 @@ public sealed class AdminPasskeyOptions
     /// <summary>1 人あたりの登録の上限。</summary>
     public int MaxPasskeysPerUser { get; init; } = DefaultMaxPasskeysPerUser;
 
+    /// <summary>チャレンジの長さの既定（バイト）。W3C は十分なランダムさを求め、Fido2NetLib の下限は 16 バイト。</summary>
+    public const int DefaultChallengeSizeBytes = 32;
+
+    /// <summary>チャレンジの長さ（バイト。16 以上）。</summary>
+    public int ChallengeSizeBytes { get; init; } = DefaultChallengeSizeBytes;
+
     /// <summary>ブラウザへ渡すタイムアウト（ミリ秒。ヒントで、ブラウザが上書きしうる）。</summary>
     public uint TimeoutMilliseconds { get; init; } = 60_000;
 

@@ -633,7 +633,70 @@ public abstract class AdminPasskeyContractTests : IAsyncLifetime
         Assert.Contains(audit, a => a.Action == "Passkey.SignIn.Failed" && !a.Succeeded);
     }
 
+    // ---- P11: 長さの上限（W3C Level 3: 資格情報の ID は最大 1023 バイト、ユーザーハンドルは 1〜64 バイト） ----
+
+    [Fact]
+    public async Task P11_資格情報のIDは1023バイトまで登録とログインができ_1024バイトの登録は400で行を作らない()
+    {
+        var admin = await Host.SeedAdminAsync(new());
+        using var client = await SessionAsync(admin);
+
+        var longest = new VirtualPasskeyAuthenticator(1023);
+        await ExpectAsync(HttpStatusCode.OK, await RegisterAsync(client, admin, longest));
+        using (var anonymous = Host.CreateClient())
+        {
+            await ExpectAsync(HttpStatusCode.OK, await PasskeyLoginAsync(anonymous, longest));
+        }
+
+        var tooLong = new VirtualPasskeyAuthenticator(1024);
+        await ExpectAsync(HttpStatusCode.BadRequest, await RegisterAsync(client, admin, tooLong));
+        Assert.Single(await ListAsync(client));
+    }
+
+    [Fact]
+    public async Task P11_1024バイトの資格情報のIDでのログインは401で_登録済みの人のセッションも作らない()
+    {
+        var admin = await Host.SeedAdminAsync(new());
+        using (var client = await SessionAsync(admin))
+        {
+            await ExpectAsync(HttpStatusCode.OK, await RegisterAsync(client, admin, new VirtualPasskeyAuthenticator()));
+        }
+
+        using var anonymous = Host.CreateClient();
+        await ExpectAsync(HttpStatusCode.Unauthorized, await PasskeyLoginAsync(anonymous, new VirtualPasskeyAuthenticator(1024)));
+        using var list = await anonymous.GetAsync(Settings.List);
+        Assert.Equal(HttpStatusCode.Unauthorized, list.StatusCode);
+    }
+
+    [Fact]
+    public async Task P11_チャレンジは16バイト以上で毎回違い_ユーザーハンドルは1から64バイトでログインIDを含まない()
+    {
+        var admin = await Host.SeedAdminAsync(new());
+        using var client = await SessionAsync(admin);
+        using var begin = await PostAsync(client, Settings.RegisterBegin, new { password = admin.Password });
+        await ExpectAsync(HttpStatusCode.OK, begin);
+        var registration = JsonNode.Parse(await begin.Content.ReadAsStringAsync())!;
+        var registerChallenge = Convert.FromBase64String(Padded(registration["challenge"]!.GetValue<string>()));
+        var handle = Convert.FromBase64String(Padded(registration["user"]!["id"]!.GetValue<string>()));
+        Assert.InRange(registerChallenge.Length, 16, int.MaxValue);
+        Assert.InRange(handle.Length, 1, 64);
+        Assert.False(handle.AsSpan().IndexOf(System.Text.Encoding.UTF8.GetBytes(admin.LoginId)) >= 0,
+            "ユーザーハンドルに、個人を特定する情報（ログイン ID）を含めてはなりません。");
+
+        using var anonymous = Host.CreateClient();
+        var first = JsonNode.Parse(await LoginOptionsAsync(anonymous))!["challenge"]!.GetValue<string>();
+        var second = JsonNode.Parse(await LoginOptionsAsync(anonymous))!["challenge"]!.GetValue<string>();
+        Assert.InRange(Convert.FromBase64String(Padded(first)).Length, 16, int.MaxValue);
+        Assert.NotEqual(first, second);
+    }
+
     // ---- 道具 ----
+
+    private static string Padded(string base64Url)
+    {
+        var text = base64Url.Replace('-', '+').Replace('_', '/');
+        return text.PadRight(text.Length + ((4 - (text.Length % 4)) % 4), '=');
+    }
 
     private sealed record PasskeyRow(Guid Id, string Name);
 

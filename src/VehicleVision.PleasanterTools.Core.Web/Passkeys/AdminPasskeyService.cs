@@ -227,6 +227,12 @@ public sealed class AdminPasskeyService(
             return new(PasskeyStatus.InvalidRequest, PasskeyCodes.InvalidResponse);
         }
 
+        // 資格情報の ID は 1〜1023 バイト（W3C）。保存の桁を超える値を、ストアの例外（500）にしない
+        if (response.RawId is not { Length: > 0 and <= MaxCredentialIdBytes })
+        {
+            return new(PasskeyStatus.InvalidRequest, PasskeyCodes.InvalidResponse);
+        }
+
         var authData = AuthDataOf(response.Response.AttestationObject);
         if (authData is null || (authData[32] & AuthenticatorFlags.UserVerified) == 0)
         {
@@ -262,6 +268,11 @@ public sealed class AdminPasskeyService(
         catch (Fido2ConfigurationException)
         {
             return new(PasskeyStatus.InvalidRequest, PasskeyCodes.OriginNotAllowed);
+        }
+
+        if (registered.Id is not { Length: > 0 and <= MaxCredentialIdBytes } || registered.PublicKey is not { Length: > 0 and <= MaxPublicKeyBytes })
+        {
+            return new(PasskeyStatus.InvalidRequest, PasskeyCodes.InvalidResponse);
         }
 
         var id = await credentials.AddAsync(new NewPasskeyCredential(
@@ -502,7 +513,7 @@ public sealed class AdminPasskeyService(
             return Fail(PasskeyFailureReasons.Challenge);
         }
 
-        var credential = response.RawId is { Length: > 0 }
+        var credential = response.RawId is { Length: > 0 and <= MaxCredentialIdBytes }
             ? await credentials.FindByCredentialIdAsync(response.RawId, cancellationToken).ConfigureAwait(false)
             : null;
         if (credential is null)
@@ -628,12 +639,27 @@ public sealed class AdminPasskeyService(
 
     private Fido2 CreateFido2(PasskeyRelyingParty rp) => new(ConfigurationOf(rp), null!);
 
-    private Fido2Configuration ConfigurationOf(PasskeyRelyingParty rp) => new()
+    /// <summary>資格情報の ID の最大バイト数（W3C Level 3 の用語）。</summary>
+    public const int MaxCredentialIdBytes = 1023;
+
+    /// <summary>公開鍵（COSE）の最大バイト数（<c>Core_AdminPasskeys.PublicKey</c> の桁）。</summary>
+    public const int MaxPublicKeyBytes = 2048;
+
+    /// <summary>
+    /// Fido2NetLib の設定。<b>方針のある項目は、ライブラリの既定に任せず明示する</b>（既定が変わっても挙動を変えない。3.10.10.1）。
+    /// 旧形式の <c>ServerDomain</c>・<c>ServerName</c>、<c>attestation=none</c> では使わない証明書・メタデータの項目は設定しない。
+    /// </summary>
+    internal Fido2Configuration ConfigurationOf(PasskeyRelyingParty rp) => new()
     {
         RPID = rp.RpId,
         RPName = options.RpName,
         Origins = new HashSet<string>(rp.Origins, StringComparer.Ordinal),
         Timeout = options.TimeoutMilliseconds,
+        ChallengeSize = Math.Max(Fido2.MinimumChallengeSize, options.ChallengeSizeBytes),
+        TimestampDriftTolerance = 0,
+        AllowCrossOriginRequests = false,
+        BackupEligibleCredentialPolicy = Fido2Configuration.CredentialBackupPolicy.Allowed,
+        BackedUpCredentialPolicy = Fido2Configuration.CredentialBackupPolicy.Allowed,
     };
 
     private static AuthenticatorSelection Selection() => new()
