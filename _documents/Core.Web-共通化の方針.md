@@ -241,6 +241,65 @@ Core 側の出力・終了コード・状態確認の副作用は
 7. Core に移した単体試験は重複を削除してよい。アプリの設定保存・多言語・認証・固有スキーマの結合試験は残し、
    各アプリでビルドと試験を実行する。追随完了を Issue #83 と移行状況の表に残す
 
+## 共有レート制限（Issue #143）
+
+AtomFeed・CalendarFeed の `SharedRateLimiting.cs`（144・145 行。2026-11-29 参照、各 `develop`）を Core.Web へ移した。
+差は、フィルタが回数と窓を固定値で受けるか（A）、設定の枠の名前で要求のたびに引くか（C）だけだった。
+両方を受けられるようにした。**案 A**（2026-11-29 のユーザー判断）: Core.Web と Core.Data は互いに参照しないので、
+Core.Web に数えの抽象を置き、Core.Data の `RateLimitStore` への接続はアプリが書く。
+
+```mermaid
+flowchart LR
+    Filter["SharedRateLimitFilter"] --> Limiter["SharedRateLimiter"]
+    Limiter --> Counter["IRateLimitCounter（Core.Web）"]
+    Bridge["アプリの橋渡し"] -.->|実装| Counter
+    Bridge --> Store["IRateLimitStore（Core.Data）"]
+```
+
+| 型／入口 | 役割 |
+|---|---|
+| `IRateLimitCounter` | `HitAsync(key, window, ct)`。`IRateLimitStore.HitAsync` と同じ形 |
+| `SharedRateLimiter` | 固定窓の判定（`CheckAsync`）。数えが失敗したら**この台だけの数えへ落とす**（取り消しは伝える）。窓は 1 秒以上 |
+| `RateLimitDecision` / `SharedRateLimitPolicy` | 判定の結果 / 回数と窓 |
+| `SharedRateLimitFilter` | エンドポイントフィルタ。鍵は `{policy}:{接続元 IP}`。超えたら 429 と `Retry-After`（1 秒以上） |
+| `AddSharedRateLimiter()` / `RequireSharedRateLimit(...)` | 判定器の登録（`TimeProvider` が無ければ追加）/ エンドポイントへの掛け方（固定値版と、サービスから引く版） |
+
+**移さなかったもの:** `RateLimitPurgeService`（古い行の掃除）。保管先に直接触るので Core.Data の側の関心で、
+アプリに残す（必要になれば別の Issue で Core.Data へ）。枠の名前（`adminLogin` など）・回数・窓・`RequireAdminLoginRateLimit` などの
+アプリ固有の拡張はアプリに残す。
+
+### 各アプリが置き換える手順（A・C。Core の公開後）
+
+1. Core.Web を、このリリース（0.5.0 の予定）へ揃える
+2. 橋渡しを書いて登録する
+
+    ```csharp
+    sealed class StoreRateLimitCounter(IRateLimitStore store) : IRateLimitCounter
+    {
+        public Task<int> HitAsync(string key, long window, CancellationToken cancellationToken = default) =>
+            store.HitAsync(key, window, cancellationToken);
+    }
+
+    services.AddSingleton<IRateLimitCounter, StoreRateLimitCounter>();
+    services.AddSharedRateLimiter();
+    ```
+
+3. アプリの `SharedRateLimiter`・`SharedRateLimitFilter`・`RateLimitDecision` を消し、
+   名前空間を `VehicleVision.PleasanterTools.Core.Web` へ。
+   `SharedRateLimits` の拡張は `RequireSharedRateLimit(policy, ...)` の呼び出しに変える
+    - A: `RequireSharedRateLimit(AdminLogin, AdminLoginLimit, TimeSpan.FromMinutes(5))`
+    - C: `RequireSharedRateLimit(policy, sp => ToPolicy(sp.GetRequiredService<FixedParameters>().Policy(name)))`
+      （`ToPolicy` は `FixedParameters` の枠を `SharedRateLimitPolicy(Limit, Window)` へ変えるアプリ側の 1 行）
+4. `RateLimitPurgeService` はそのまま残す（`IRateLimitStore` を使う）
+5. **数えの鍵（`{policy}:{IP}`）と窓の計算は同じなので、DB の行は引き継がれる。**
+   登録していた `SharedRateLimiter` の `AddSingleton` は `AddSharedRateLimiter()` に置き換える（二重登録しない）
+6. 試験は Core へ移したので、アプリの判定器の単体試験は消してよい。結合試験（429・`Retry-After`）は残す
+
+### 確かめたこと
+
+`SharedRateLimitingTests`（Core.Web.Tests）: 回数・窓の切替・`Retry-After`・接続元と枠ごとの別数え・不調時の台だけの数え・取り消しの伝播・関数での回数の解決・登録。
+`dotnet build -c Release` は警告 0、Web.Tests は 651 件成功。各アプリでの置き換えと実 DB（4 RDBMS）での通し試験は**未確認**。
+
 ## 確かめたこと・確かめていないこと
 
 - **確かめた:** Q の単体試験（本人確認・代わりの経路・所属・時間切れ）を Core へ移して通した。DI の登録（cookie を覚えない・
@@ -305,7 +364,7 @@ preview.14 の API を使うアプリはなく、preview.15 向けの破壊的�
 | 復旧コード（上記ファイル内） | なし | 上記に含む | **U12 で移した。** A/C は L を含む 32 文字種・SHA-256、Q は L も除く 31 文字種・32 バイトの PBKDF2。新規は同じ文字種・正規化のまま統合後の 64 バイト PBKDF2。既存の 32 バイトも照合する。旧 SHA-256 は受理しない |
 | `SecretProtector` | なし（1.000） | 0.394 | **移した。** AES-256-GCM、nonce 12・tag 16 は共通。旧 A/C の `v1:` は結合 Base64・文脈必須、Q の `v1$` は AAD なし、`v2$` は文脈を AAD にする。Issue #99 で 3 書式の読み取りを統合。新規は文脈必須の `v2$` のみ、失敗は旧 A/C も含め null。**Issue #232 で本体を ASP.NET Core 非依存の `Core.Security` へ移した**（書式・AAD・鍵の扱いは不変。`Core.Web` の同名の型は互換の委譲として残し、1.0.0 までに外す） |
 | `InviteTokens` / `InvitationToken` | なし（1.000） | 0.308 | **U5 で移した。** 32 バイトの base64url は同じ。Q は前後空白除去後に SHA-256 を Base64、A/C は空白を除去せず小文字 16 進。保存は小文字 16 進に統一し、空白除去は必須の `trim` 引数で分ける。A/C の 20〜100 文字の事前検査は任意の別メソッドとして残す |
-| `ParameterFiles` | 多数（0.388） | 0.443 | **保留。** 接頭辞と一覧だけでは吸収できない。秘密ファイルの対象・相対パス・空の直接指定・末尾改行の数・空白のパス・別名の衝突規則も違う（次節） |
+| `ParameterFiles` | 多数（0.388） | 0.443 | **`*_FILE` の秘密ファイルの読み取りだけ移した（Issue #142。下記）。JSON の合成・別名は保留。** 接頭辞と一覧だけでは吸収できない。秘密ファイルの対象・相対パス・空の直接指定・末尾改行の数・空白のパス・別名の衝突規則も違う（次節） |
 | `AdminPermissions` | なし（1.000） | 0.340 | **表の仕組みだけ移した。** A/C は大小を区別する文字列、Q は列挙。Q の文字列解釈は定義された数値や一部の複合表記も通し得るため、解釈はアプリに残す。権限名は Ordinal、未知の役割は空という共通の表引きだけを汎用化した |
 | `ServerMessages` | 文言とキーに差（0.934） | 0.017 | **移さない。** A は 287 行、C は 289 行、Q は 1230 行（以前の記録の 1220 行から増加）。コード量の大半は文言。枠組みだけを分離する案は次節。Accept-Language の要求処理も今回は変更しない |
 
@@ -330,6 +389,31 @@ preview.14 の API を使うアプリはなく、preview.15 向けの破壊的�
 一覧・別名表だけを引数にした移植では既存の鍵のバイト列や衝突の結果まで変わり得る。
 将来は JSON と秘密ファイルを分離し、上表の検査と改行処理を独立した契約として先に固定する。
 互換方式を増やして丸ごと移すより、設定の責務を整理してからの分離を優先する。
+
+#### `*_FILE` の秘密ファイルの読み取り（Issue #142。案 A で実装）
+
+上の分離案のうち、**秘密ファイルの読み取りだけ**を `SecretFiles`（`Core.Web`）へ移した。JSON の合成・別名・優先順位は移さない（案 B は見送り）。
+未リリース（0.5.0 に含む予定）。各アプリは未置換。
+
+| 入口 | 渡すもの |
+|---|---|
+| `SecretFiles.ReadEnvironment(prefix, isTarget?)` | 接頭辞（アプリが渡す）。`isTarget` は設定名（`_FILE` を除く）を受けて対象かを返す。省略は接頭辞に一致するものすべて（A・IdP・Q 相当）、既知の一覧を渡すのが C 相当 |
+| `SecretFiles.Read(environment, prefix, isTarget?)` | 環境変数の写しを渡す版（試験用・IdP の `EnvironmentSnapshot` 相当） |
+
+戻り値は「設定名 → ファイルの内容」（名前は大文字小文字を区別しない）。環境変数と同じ強さの層（`AddInMemoryCollection`）として積む。
+
+| 条件 | 統一後 | 元の方式 |
+|---|---|---|
+| 相対パス | 拒否 | A・IdP・Q（C は受理していた。**変わる**） |
+| 末尾の改行 | LF または CRLF を 1 個だけ除去 | A・IdP・Q（C は CR と LF をすべて除去。**変わる**） |
+| 上限 | 64 KiB（バイト数。改行を除く前） | 共通 |
+| 空のファイル（改行除去後 0 文字） | 起動時に拒否 | 共通 |
+| 直接の値が空文字 | 同時指定として拒否 | A・Q（C・IdP は同時指定にしていなかった。**変わる**） |
+| ファイル指定が空・空白 | 指定なしとして無視 | A・C・IdP（空）。Q は拒否していた（**変わる**） |
+| 値 | 例外のメッセージへ出さない（名前とパスだけ） | 共通 |
+
+根拠は A・C・IdP・Q の各 `ParameterFiles.cs`（IdP・Q は `SecretFileConfigurationProvider.cs` を含む）の develop（2026-11-29 に読んだ版）。
+置き換えの手順と挙動が変わる点は Issue #142 のコメントに残す。試験は `tests/VehicleVision.PleasanterTools.Core.Web.Tests/SecretFilesTests.cs`。
 
 `ServerMessages` は文言を移さず、将来 `catalog`・言語正規化関数・fallback の順序を
 受け取る小さな解決器にする案。書式展開の `InvariantCulture`、未知のキーをキー自身で返す動作、
