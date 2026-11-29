@@ -20,8 +20,20 @@ public sealed class VirtualPasskeyAuthenticator
     private readonly ECDsa key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
     private byte[]? userHandle;
 
+    /// <summary>既定（32 バイトの ID）の仮想認証器を作る。</summary>
+    public VirtualPasskeyAuthenticator() : this(32)
+    {
+    }
+
+    /// <summary>指定した長さ（バイト）の資格情報の ID を持つ仮想認証器を作る（上限の試験用。WebAuthn の上限は 1023）。</summary>
+    public VirtualPasskeyAuthenticator(int credentialIdLength)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(credentialIdLength, 1);
+        CredentialId = RandomNumberGenerator.GetBytes(credentialIdLength);
+    }
+
     /// <summary>資格情報の ID（生のバイト列）。</summary>
-    public byte[] CredentialId { get; } = RandomNumberGenerator.GetBytes(32);
+    public byte[] CredentialId { get; }
 
     /// <summary>いまの署名カウンター。応答のたびに 1 増える（<see cref="UsesCounter"/> が偽なら常に 0）。</summary>
     public uint SignCount { get; set; }

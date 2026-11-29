@@ -122,4 +122,34 @@ public sealed class パスキーの設定Tests
         Assert.NotNull(PasskeyRelyingParty.Resolve(options, "https", "admin.example.com"));
         Assert.Null(PasskeyRelyingParty.Resolve(options, "https", "evil.test"));
     }
+
+    [Fact]
+    public void Fido2Configurationは方針のある項目を明示する()
+    {
+        var options = new AdminPasskeyOptions { Enabled = true, RpName = "App", TimeoutMilliseconds = 45_000 };
+        var service = new AdminPasskeyService(null!, null!, null!, null!, options, TimeProvider.System);
+        var rp = PasskeyRelyingParty.Resolve(options, "https", "admin.example.com")!;
+
+        var configuration = service.ConfigurationOf(rp);
+
+        Assert.Equal("admin.example.com", configuration.RPID);
+        Assert.Equal("App", configuration.RPName);
+        Assert.Equal(new[] { "https://admin.example.com" }, configuration.Origins.ToArray());
+        Assert.Equal(45_000u, configuration.Timeout);
+        Assert.Equal(32, configuration.ChallengeSize);
+        Assert.Equal(0, configuration.TimestampDriftTolerance);
+        Assert.False(configuration.AllowCrossOriginRequests);
+        Assert.Equal(Fido2NetLib.Fido2Configuration.CredentialBackupPolicy.Allowed, configuration.BackupEligibleCredentialPolicy);
+        Assert.Equal(Fido2NetLib.Fido2Configuration.CredentialBackupPolicy.Allowed, configuration.BackedUpCredentialPolicy);
+    }
+
+    [Fact]
+    public void チャレンジの長さは16バイト未満にしない()
+    {
+        var options = new AdminPasskeyOptions { Enabled = true, ChallengeSizeBytes = 4 };
+        var service = new AdminPasskeyService(null!, null!, null!, null!, options, TimeProvider.System);
+        var rp = PasskeyRelyingParty.Resolve(options, "https", "admin.example.com")!;
+
+        Assert.Equal(Fido2NetLib.Fido2.MinimumChallengeSize, service.ConfigurationOf(rp).ChallengeSize);
+    }
 }
