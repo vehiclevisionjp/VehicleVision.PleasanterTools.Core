@@ -12,7 +12,7 @@ PleasanterTools は、ノーコード／ローコード業務基盤 [Pleasanter]
 Core は共通部品で、[Core.Data][nuget-data]・[Core.Mail][nuget-mail]・[Core.Web][nuget-web]・
 [Core.Contracts][nuget-contracts]・[Core.Cli][nuget-cli]・[Core.Security][nuget-security] と、試験用の
 [Core.Web.Testing][nuget-testing]・[Core.Cli.Testing][nuget-cli-testing] を nuget.org で公開しています
-（安定版 0.5.0。1.0.0 未満のため互換は保証しません）。
+（安定版 0.6.0。1.0.0 未満のため互換は保証しません）。
 
 ### ファミリーの一覧
 
@@ -34,7 +34,7 @@ Core は共通部品で、[Core.Data][nuget-data]・[Core.Mail][nuget-mail]・[C
 | [DotNetClient][repo-dotnetclient] | Pleasanter の標準 Web API を呼ぶ .NET クライアント | ライブラリ | LGPL | 開発中 | なし |
 | [FeedIngest][repo-feedingest] | RSS / Atom をインポートし、Pleasanter のレコードを作成・更新 | ツール | AGPL | 開発中 | なし |
 | [MailIngest][repo-mailingest] | POP3 / IMAP のメールをインポートし、Pleasanter のレコードを作成・更新 | ツール | [デュアル][license-mailingest] | 開発中 | なし |
-| [Core][repo-core] | 各ツールの DB・メール・Web・CLI・契約テストの共通部品 | ライブラリ | [デュアル][license-core] | v0.5.0 | 提供元 |
+| [Core][repo-core] | 各ツールの DB・メール・Web・CLI・契約テストの共通部品 | ライブラリ | [デュアル][license-core] | v0.6.0 | 提供元 |
 | Template（社内テンプレート） | 新しいツールのひな形と共通の開発運用を提供 | ツール | AGPL | 開発中（社内用） | なし |
 
 ### 名前の付け方
@@ -181,13 +181,15 @@ nuget.org へ配布します（`VehicleVision.PleasanterTools.Core.` で始ま�
 （`nuget.config` の追加も、トークンも要りません）。
 
 ```xml
-<PackageReference Include="VehicleVision.PleasanterTools.Core.Mail" Version="0.5.0" />
+<PackageReference Include="VehicleVision.PleasanterTools.Core.Mail" Version="0.6.0" />
 ```
 
 - 公開は、タグ `vX.Y.Z` の push で `release.yml` が行います（Trusted Publishing。API キーは持ちません）。
   手順は [`_documents/リリース手順書.md`][release-guide]
 - **nuget.org に出した版は削除できません**（非推奨にできるだけ）。壊したまま出すより、出さない方が安い
-- **安定版 0.5.0 を 2026-11-30 に公開しました**（タグ `v0.5.0`。パッケージ 8 本はすべて同じ版）。
+- **安定版 0.6.0 を 2026-12-01 に公開しました**（タグ `v0.6.0`。パッケージ 8 本はすべて同じ版）。
+  `Core.Web` の委譲型 `SecretProtector` に `[Obsolete]` を付けました（削除は 1.0.0 までに行います。挙動の変更はありません）。
+- 安定版 0.5.0 は 2026-11-30 に公開しました（タグ `v0.5.0`。パッケージ 8 本はすべて同じ版）。
   公開 API の追加です（破壊的変更はありません）。
   `Core.Web` に、`*_FILE` の秘密ファイルの読み取り（`SecretFiles`）と共有レート制限（`SharedRateLimiter` ほか）を追加しました。
   `Core.Mail` にはメール送信ワーカー（`MailOutboxWorker` ほか）、
