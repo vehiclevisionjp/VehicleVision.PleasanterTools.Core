@@ -32,11 +32,44 @@ public static class MailMessageFactory
         var bcc = string.IsNullOrWhiteSpace(mail.BccAddress) ? null : mail.BccAddress;
 
         return new ResolvedMailHeaders(
-            options.FromAddress,
+            ResolveFromAddress(options.FromAddress, mail.FromLocalPart),
             fromName,
             mail.ToAddress,
             replyTo,
             bcc);
+    }
+
+    /// <summary>差出人に指定できる、引用符を使わない ASCII のローカル部かを調べる。</summary>
+    public static bool IsValidFromLocalPart(string localPart) =>
+        localPart.Length is >= 1 and <= 64
+        && localPart[0] != '.'
+        && localPart[^1] != '.'
+        && !localPart.Contains("..", StringComparison.Ordinal)
+        && localPart.All(static character =>
+            char.IsAsciiLetterOrDigit(character) || "!#$%&'*+-/=?^_`{|}~.".Contains(character));
+
+    /// <summary>共通設定に単一の差出人が設定されている場合だけ、そのドメインを返す。</summary>
+    public static string? FromDomain(string configuredAddress) =>
+        MailAddress.TryCreate(configuredAddress, out var address)
+        && string.Equals(configuredAddress, address.Address, StringComparison.Ordinal)
+        && !address.Host.StartsWith('[')
+            ? address.Host
+            : null;
+
+    private static string ResolveFromAddress(string configuredAddress, string? localPart)
+    {
+        if (string.IsNullOrEmpty(localPart))
+        {
+            return configuredAddress;
+        }
+
+        var domain = FromDomain(configuredAddress);
+        if (domain is null || !IsValidFromLocalPart(localPart))
+        {
+            throw new MailDeliveryException("差出人のローカル部または共通ドメインの設定が正しくない", isTransient: false);
+        }
+
+        return $"{localPart}@{domain}";
     }
 
     /// <summary>組み立てる。</summary>

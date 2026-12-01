@@ -28,6 +28,35 @@ public class MailMessageFactoryTests
     }
 
     [Fact]
+    public void 差出人のローカル部を送信時の共通ドメインと組み合わせる()
+    {
+        var queued = MailPayload.FromJson(MailPayload.ToJson(Sample() with { FromLocalPart = "event+form" }));
+        var headers = MailMessageFactory.ResolveHeaders(
+            Options with { FromAddress = "default@changed.example.test" }, queued!);
+
+        Assert.Equal("event+form@changed.example.test", headers.FromAddress);
+    }
+
+    [Theory]
+    [InlineData("sender@other.example.test")]
+    [InlineData("sender\r\nBcc: target")]
+    [InlineData(".sender")]
+    [InlineData("sender..local")]
+    [InlineData("送信者")]
+    public void ローカル部として無効な差出人は拒否する(string value)
+    {
+        var error = Assert.Throws<MailDeliveryException>(() => Build(Sample() with { FromLocalPart = value }));
+        Assert.False(error.IsTransient);
+    }
+
+    [Fact]
+    public void 共通ドメインが無ければ個別の差出人を使えない()
+    {
+        Assert.Throws<MailDeliveryException>(() => MailMessageFactory.ResolveHeaders(
+            Options with { FromAddress = "" }, Sample() with { FromLocalPart = "event" }));
+    }
+
+    [Fact]
     public void 自動生成であることを必ず示す()
     {
         // ⚠️ **不在通知との往復を止める**（RFC 3834）
