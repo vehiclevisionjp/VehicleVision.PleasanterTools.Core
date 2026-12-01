@@ -73,7 +73,7 @@ DotNetClient をアプリへ組み込んで広く使ってもらうための選�
 |---|---|
 | `VehicleVision.PleasanterTools.Core.Mail` | メール送信（SMTP / Amazon SES / Azure Communication Services）・設定の読み取り・送信ワーカー（`MailOutboxWorker`） |
 | `VehicleVision.PleasanterTools.Core.Data` | DB 接続・方言差・暗号化検査・マイグレーションと排他・適用／状態確認のコマンド |
-| `VehicleVision.PleasanterTools.Core.Web` | Pleasanter の cookie による本人確認、SSO・SAML の設定の読み取りと検証、パスワード・TOTP・秘密の暗号化・復旧コード・招待・権限表、`*_FILE` の秘密ファイルの読み取り（`SecretFiles`。0.5.0 で公開済み） |
+| `VehicleVision.PleasanterTools.Core.Web` | Pleasanter の cookie による本人確認、SSO・SAML の設定の読み取りと検証、パスワード・TOTP・秘密の暗号化・復旧コード・招待・権限表、`*_FILE` の秘密ファイルの読み取り（`SecretFiles`。0.5.0 で公開済み）、共有レート制限（`SharedRateLimiter`。0.5.0 で公開済み）と、同時実行・日（タイムゾーン）・メモリ内の数え・429／503／JSON-RPC の応答・メトリクスを足した共通のレートリミッター（未公開。[方針](_documents/Core.Web-共通化の方針.md#共通のレートリミッターissue-271親-137)） |
 | `VehicleVision.PleasanterTools.Core.Contracts` | 製品群で共通の値（終了コードの値・`VVPT_PLEASANTER_*` の環境変数名）。定数だけで、処理を持たない |
 | `VehicleVision.PleasanterTools.Core.Security` | 秘密の暗号化（`SecretProtector`。AES-256-GCM・`v2$` 書式）と、鍵ファイルへの安全な書き出し（`SecretKeyFile`・`SecretKeyCommand`。0.5.0 から）。BCL だけに依存し、ASP.NET Core を持たない CLI からも参照できる。0.4.0 から公開。`Core.Web` の `SecretProtector` は、これへ委譲する互換の型 |
 | `VehicleVision.PleasanterTools.Core.Cli` | CLI の共通部品（共通のオプション・出力・終了コードの合成・環境変数と API キーの読み取り・シェル補完）。[CLI の共通仕様書][cli-spec] |
@@ -173,6 +173,26 @@ TOTP の不正な入力・共有鍵は不一致です。同じ時間枠の再使
 **この変更は 0.1.0 で公開済みです。各アプリの置き換えは別作業です。**
 旧書式の詳細と各アプリの追随手順は
 [Core.Web 共通化の方針](_documents/Core.Web-共通化の方針.md#認証の基盤の共通化issue-92)を参照してください。
+
+### 共通のレートリミッター（Issue #271。次の版で公開予定）
+
+`Core.Web` に、複数台で数えを共有する固定窓（`SharedRateLimiter`）に加えて、**同時実行の制限・日の窓（タイムゾーン指定）・メモリ内の数え・
+429／503／JSON-RPC の応答・メトリクス・保管先の失敗時の方針（`LocalFallback`〔既定〕／`FailOpen`／`FailClosed`）**を追加します。既存の API と既定の挙動は変えません。
+Redis の実装は Core に置かず、アプリが契約（`IRateLimitCounterAdvanced`）を実装します。
+設計・窓の方式の判断・採用側の移行は [Core.Web 共通化の方針][web-policy]。**鍵には秘密を入れないでください**（鍵は保管先とログに残ります）。
+
+```csharp
+// 利用者ごと・全体・同時実行・日。保管先の障害では通す
+services.AddInMemoryRateLimitCounter(); // 複数台なら、アプリが IRateLimitCounter（Redis・DB）を登録する
+services.AddSharedRateLimiter(o => o.FailureMode = RateLimitFailureMode.FailOpen);
+services.AddRateLimitGuard("mcp", o =>
+{
+    o.MaxConcurrentPerSubject = 4;
+    o.AddRule("window", RateLimitScope.Subject, 120, RateWindow.Fixed(TimeSpan.FromMinutes(1)));
+    o.AddRule("day", RateLimitScope.Subject, 5000, RateWindow.Daily("Asia/Tokyo"));
+});
+app.MapPost("/mcp", Proxy).RequireRateLimitGuard("mcp", http => http.User.FindFirst("user_id")?.Value);
+```
 
 ## 配布と参照（nuget.org）
 
