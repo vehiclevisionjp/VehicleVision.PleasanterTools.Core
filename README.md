@@ -12,7 +12,7 @@ PleasanterTools は、ノーコード／ローコード業務基盤 [Pleasanter]
 Core は共通部品で、[Core.Data][nuget-data]・[Core.Mail][nuget-mail]・[Core.Web][nuget-web]・
 [Core.Contracts][nuget-contracts]・[Core.Cli][nuget-cli]・[Core.Security][nuget-security] と、試験用の
 [Core.Web.Testing][nuget-testing]・[Core.Cli.Testing][nuget-cli-testing] を nuget.org で公開しています
-（安定版 0.4.1。1.0.0 未満のため互換は保証しません）。
+（安定版 0.5.0。1.0.0 未満のため互換は保証しません）。
 
 ### ファミリーの一覧
 
@@ -34,7 +34,7 @@ Core は共通部品で、[Core.Data][nuget-data]・[Core.Mail][nuget-mail]・[C
 | [DotNetClient][repo-dotnetclient] | Pleasanter の標準 Web API を呼ぶ .NET クライアント | ライブラリ | LGPL | 開発中 | なし |
 | [FeedIngest][repo-feedingest] | RSS / Atom をインポートし、Pleasanter のレコードを作成・更新 | ツール | AGPL | 開発中 | なし |
 | [MailIngest][repo-mailingest] | POP3 / IMAP のメールをインポートし、Pleasanter のレコードを作成・更新 | ツール | [デュアル][license-mailingest] | 開発中 | なし |
-| [Core][repo-core] | 各ツールの DB・メール・Web・CLI・契約テストの共通部品 | ライブラリ | [デュアル][license-core] | v0.4.1 | 提供元 |
+| [Core][repo-core] | 各ツールの DB・メール・Web・CLI・契約テストの共通部品 | ライブラリ | [デュアル][license-core] | v0.5.0 | 提供元 |
 | Template（社内テンプレート） | 新しいツールのひな形と共通の開発運用を提供 | ツール | AGPL | 開発中（社内用） | なし |
 
 ### 名前の付け方
@@ -73,9 +73,9 @@ DotNetClient をアプリへ組み込んで広く使ってもらうための選�
 |---|---|
 | `VehicleVision.PleasanterTools.Core.Mail` | メール送信（SMTP / Amazon SES / Azure Communication Services）・設定の読み取り・送信ワーカー（`MailOutboxWorker`） |
 | `VehicleVision.PleasanterTools.Core.Data` | DB 接続・方言差・暗号化検査・マイグレーションと排他・適用／状態確認のコマンド |
-| `VehicleVision.PleasanterTools.Core.Web` | Pleasanter の cookie による本人確認、SSO・SAML の設定の読み取りと検証、パスワード・TOTP・秘密の暗号化・復旧コード・招待・権限表、`*_FILE` の秘密ファイルの読み取り（`SecretFiles`。未リリース。0.5.0 に含む予定） |
+| `VehicleVision.PleasanterTools.Core.Web` | Pleasanter の cookie による本人確認、SSO・SAML の設定の読み取りと検証、パスワード・TOTP・秘密の暗号化・復旧コード・招待・権限表、`*_FILE` の秘密ファイルの読み取り（`SecretFiles`。0.5.0 で公開済み） |
 | `VehicleVision.PleasanterTools.Core.Contracts` | 製品群で共通の値（終了コードの値・`VVPT_PLEASANTER_*` の環境変数名）。定数だけで、処理を持たない |
-| `VehicleVision.PleasanterTools.Core.Security` | 秘密の暗号化（`SecretProtector`。AES-256-GCM・`v2$` 書式）と、鍵ファイルへの安全な書き出し（`SecretKeyFile`・`SecretKeyCommand`。次の版 0.5.0 から）。BCL だけに依存し、ASP.NET Core を持たない CLI からも参照できる。0.4.0 から公開。`Core.Web` の `SecretProtector` は、これへ委譲する互換の型 |
+| `VehicleVision.PleasanterTools.Core.Security` | 秘密の暗号化（`SecretProtector`。AES-256-GCM・`v2$` 書式）と、鍵ファイルへの安全な書き出し（`SecretKeyFile`・`SecretKeyCommand`。0.5.0 から）。BCL だけに依存し、ASP.NET Core を持たない CLI からも参照できる。0.4.0 から公開。`Core.Web` の `SecretProtector` は、これへ委譲する互換の型 |
 | `VehicleVision.PleasanterTools.Core.Cli` | CLI の共通部品（共通のオプション・出力・終了コードの合成・環境変数と API キーの読み取り・シェル補完）。[CLI の共通仕様書][cli-spec] |
 | `VehicleVision.PleasanterTools.Core.Web.Testing` | 試験用。管理画面の HTTP 契約の xUnit 基底クラス。C1〜C5 は 0.1.0 に含まれる。追加の安全性契約は未公開 |
 | `VehicleVision.PleasanterTools.Core.Cli.Testing` | 試験用。CLI の契約テストの xUnit 基底クラス（ヘルプ・エラーの ASCII、結果の出力先、終了コード表など）。各ツールが自分のテストで回す |
@@ -155,7 +155,7 @@ preview.14 までの API からは破壊的変更で、0.1.0 はその後の形�
 |---|---|---|
 | `new PasswordHasher()` | `v1$反復$塩$ハッシュ` の 32・64 バイト | 同じ書式の PBKDF2-HMAC-SHA512、210000 回・塩 16 バイト・ハッシュ 64 バイト |
 | `new TotpService()` | 空白と ASCII ハイフンを除いた 6 桁の ASCII 数字、前後 1 枠 | 20 バイトの Base32 共有鍵、要素別にエスケープした登録 URI |
-| `new SecretProtector(base64Key)`（本体は `Core.Security`。`Core.Web` の同名の型は互換の委譲） | 文脈つき `v1:`・`v2$`、文脈なしの旧 `v1$` | `Protect(plaintext, context)` による文脈必須の `v2$` のみ |
+| `new SecretProtector(base64Key)`（本体は `Core.Security`。`Core.Web` の同名の型は互換の委譲で、次の版から非推奨。1.0.0 までに削除） | 文脈つき `v1:`・`v2$`、文脈なしの旧 `v1$` | `Protect(plaintext, context)` による文脈必須の `v2$` のみ |
 
 パスワードは空・null を生成時に拒否し、検証時は不一致にします。保存値の反復は符号・空白なしの正数、
 塩は非空です。照合成功時に、回数が現行未満かハッシュが 32 バイトなら `NeedsRehash` を返します。
@@ -181,13 +181,20 @@ nuget.org へ配布します（`VehicleVision.PleasanterTools.Core.` で始ま�
 （`nuget.config` の追加も、トークンも要りません）。
 
 ```xml
-<PackageReference Include="VehicleVision.PleasanterTools.Core.Mail" Version="0.4.1" />
+<PackageReference Include="VehicleVision.PleasanterTools.Core.Mail" Version="0.5.0" />
 ```
 
 - 公開は、タグ `vX.Y.Z` の push で `release.yml` が行います（Trusted Publishing。API キーは持ちません）。
   手順は [`_documents/リリース手順書.md`][release-guide]
 - **nuget.org に出した版は削除できません**（非推奨にできるだけ）。壊したまま出すより、出さない方が安い
-- **安定版 0.4.1 を 2026-11-29 に公開しました**（タグ `v0.4.1`。パッケージ 8 本はすべて同じ版）。
+- **安定版 0.5.0 を 2026-11-30 に公開しました**（タグ `v0.5.0`。パッケージ 8 本はすべて同じ版）。
+  公開 API の追加です（破壊的変更はありません）。
+  `Core.Web` に、`*_FILE` の秘密ファイルの読み取り（`SecretFiles`）と共有レート制限（`SharedRateLimiter` ほか）を追加しました。
+  `Core.Mail` にはメール送信ワーカー（`MailOutboxWorker` ほか）、
+  `Core.Security` には鍵ファイルの安全な書き出し（`SecretKeyFile`）を追加しました。
+  パスキーは、資格情報 ID・公開鍵の上限の検査と `Fido2Configuration` の明示を足しました。
+  巨大な応答は、500 ではなく 400・401 を返します。
+- 安定版 0.4.1 を 2026-11-29 に公開しました（タグ `v0.4.1`。パッケージ 8 本はすべて同じ版）。
   `Core.Cli` の補完で、提供元が時間切れの後に始まると呼ばれない不具合を直しました。公開 API の変更はありません。
 - 安定版 0.4.0 を 2026-11-29 に公開しました（タグ `v0.4.0`。パッケージ 8 本はすべて同じ版）。
   新パッケージ `Core.Security`（秘密の暗号化 `SecretProtector`。ASP.NET Core に依存しない）を追加しました。
