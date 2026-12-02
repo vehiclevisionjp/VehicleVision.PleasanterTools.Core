@@ -30,7 +30,13 @@ public static class PleasanterSessionVerifierServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(settings);
         settings.Validate();
 
-        AddSessionHttpClient(services);
+        services
+            .AddHttpClient(PleasanterSessionVerifier.HttpClientName, client => client.Timeout = Timeout.InfiniteTimeSpan)
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+            {
+                UseCookies = false,
+                AllowAutoRedirect = false,
+            });
 
         var category = string.IsNullOrWhiteSpace(settings.LoggerCategory)
             ? typeof(PleasanterSessionVerifier).FullName!
@@ -44,25 +50,5 @@ public static class PleasanterSessionVerifierServiceCollectionExtensions
             provider.GetService<TimeProvider>()));
 
         return services;
-    }
-
-    /// <summary>API キーを使わず、Cookie だけで本人確認するサービスを登録する。</summary>
-    public static IServiceCollection AddPleasanterCookieSessionVerifier(this IServiceCollection services)
-    {
-        ArgumentNullException.ThrowIfNull(services);
-        AddSessionHttpClient(services);
-        services.AddSingleton<PleasanterCookieSessionVerifier>();
-        return services;
-    }
-
-    private static void AddSessionHttpClient(IServiceCollection services)
-    {
-        services
-            .AddHttpClient(PleasanterSessionVerifier.HttpClientName, client => client.Timeout = Timeout.InfiniteTimeSpan)
-            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
-            {
-                UseCookies = false,
-                AllowAutoRedirect = false,
-            });
     }
 }

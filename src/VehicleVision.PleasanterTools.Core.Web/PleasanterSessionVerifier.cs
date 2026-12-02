@@ -26,9 +26,6 @@ public enum PleasanterSessionStatus
     /// **成功とは決して扱わない。**
     /// </summary>
     UpstreamError,
-
-    /// <summary>Cookie 専用の本人確認で、Pleasanter の API の利用が拒否された。</summary>
-    ApiUnavailable,
 }
 
 /// <summary>Pleasanter が返した本人。</summary>
@@ -108,7 +105,7 @@ public sealed partial class PleasanterSessionVerifier : IPleasanterSessionVerifi
     private const decimal ApiVersion = 1.1m;
 
     /// <summary>ログイン中の本人だけに絞る <c>/api/users/get</c> の本文。</summary>
-    internal static readonly string OwnUserQuery = JsonSerializer.Serialize(new
+    private static readonly string OwnUserQuery = JsonSerializer.Serialize(new
     {
         ApiVersion,
         View = new { ColumnFilterHash = new { UserId = "[\"Own\"]" } },
@@ -207,12 +204,7 @@ public sealed partial class PleasanterSessionVerifier : IPleasanterSessionVerifi
         IPleasanterSsoVerificationOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
-        return BuildCookieHeader(cookieHeaders, (name, _) => options.ShouldForwardCookie(name), trimPair: true);
-    }
 
-    internal static (string Header, int Count) BuildCookieHeader(
-        StringValues cookieHeaders, Func<string, string, bool> shouldForwardCookie, bool trimPair)
-    {
         var builder = new StringBuilder();
         var count = 0;
 
@@ -232,14 +224,8 @@ public sealed partial class PleasanterSessionVerifier : IPleasanterSessionVerifi
                     continue;
                 }
 
-                var name = pair[..separator];
-                var value = pair[(separator + 1)..];
-                if (trimPair)
-                {
-                    name = name.Trim();
-                    value = value.Trim();
-                }
-                if (!shouldForwardCookie(name, value))
+                var name = pair[..separator].Trim();
+                if (!options.ShouldForwardCookie(name))
                 {
                     continue;
                 }
@@ -249,7 +235,7 @@ public sealed partial class PleasanterSessionVerifier : IPleasanterSessionVerifi
                     builder.Append("; ");
                 }
 
-                builder.Append(name).Append('=').Append(value);
+                builder.Append(name).Append('=').Append(pair[(separator + 1)..].Trim());
                 count++;
             }
         }
@@ -406,24 +392,12 @@ public sealed partial class PleasanterSessionVerifier : IPleasanterSessionVerifi
     /// cookie を付けない（API キーで問い合わせる）ときの 401 は設定の誤り。
     /// </param>
     /// <returns>成功なら <c>Document</c>（呼び出し元が破棄する）、失敗なら <c>Failure</c>。</returns>
-    private Task<(PleasanterSessionResult? Failure, JsonDocument? Document)> PostAsync(
+    private async Task<(PleasanterSessionResult? Failure, JsonDocument? Document)> PostAsync(
         Uri url,
         string json,
         string? cookieHeader,
         string reasonPrefix,
-        CancellationToken cancellationToken) =>
-        PostAsync(clientFactory, logger, url, json, cookieHeader, reasonPrefix, cancellationToken);
-
-    internal static async Task<(PleasanterSessionResult? Failure, JsonDocument? Document)> PostAsync(
-        IHttpClientFactory clientFactory,
-        ILogger logger,
-        Uri url,
-        string json,
-        string? cookieHeader,
-        string reasonPrefix,
-        CancellationToken cancellationToken,
-        IPAddress? trustedClientIp = null,
-        bool cookieOnly = false)
+        CancellationToken cancellationToken)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, url)
         {
@@ -432,10 +406,6 @@ public sealed partial class PleasanterSessionVerifier : IPleasanterSessionVerifi
         if (cookieHeader is not null)
         {
             request.Headers.TryAddWithoutValidation("Cookie", cookieHeader);
-        }
-        if (trustedClientIp is not null)
-        {
-            request.Headers.TryAddWithoutValidation("X-Forwarded-For", trustedClientIp.ToString());
         }
 
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
@@ -462,15 +432,15 @@ public sealed partial class PleasanterSessionVerifier : IPleasanterSessionVerifi
             return (Fail("redirect"), null);
         }
 
-        if (!response.IsSuccessStatusCode || cookieOnly && response.StatusCode != HttpStatusCode.OK)
+        if (!response.IsSuccessStatusCode)
         {
             return (Fail($"http-{status}"), null);
         }
 
         var mediaType = response.Content.Headers.ContentType?.MediaType;
-        if (!cookieOnly && (mediaType is null
+        if (mediaType is null
             || !(mediaType.Equals("application/json", StringComparison.OrdinalIgnoreCase)
-                || mediaType.EndsWith("+json", StringComparison.OrdinalIgnoreCase))))
+                || mediaType.EndsWith("+json", StringComparison.OrdinalIgnoreCase)))
         {
             logger.LogWarning(
                 "Pleasanter の応答が JSON ではありませんでした（{MediaType}）。",
@@ -478,8 +448,7 @@ public sealed partial class PleasanterSessionVerifier : IPleasanterSessionVerifi
             return (Fail("not-json"), null);
         }
 
-        var maxBytes = cookieOnly ? 256 * 1024 : MaxResponseBytes;
-        if (response.Content.Headers.ContentLength > maxBytes)
+        if (response.Content.Headers.ContentLength is > MaxResponseBytes)
         {
             return (Fail("too-large"), null);
         }
@@ -487,7 +456,7 @@ public sealed partial class PleasanterSessionVerifier : IPleasanterSessionVerifi
         byte[]? body;
         await using (var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false))
         {
-            body = await ReadLimitedAsync(stream, cancellationToken, maxBytes).ConfigureAwait(false);
+            body = await ReadLimitedAsync(stream, cancellationToken).ConfigureAwait(false);
         }
 
         if (body is not { Length: > 0 })
@@ -508,7 +477,8 @@ public sealed partial class PleasanterSessionVerifier : IPleasanterSessionVerifi
         var root = document.RootElement;
         if (root.ValueKind != JsonValueKind.Object
             || !root.TryGetProperty("StatusCode", out var statusCode)
-            || !TryReadInt(statusCode, cookieOnly, out var businessStatus))
+            || statusCode.ValueKind != JsonValueKind.Number
+            || !statusCode.TryGetInt32(out var businessStatus))
         {
             document.Dispose();
             return (Fail("no-status"), null);
@@ -517,15 +487,14 @@ public sealed partial class PleasanterSessionVerifier : IPleasanterSessionVerifi
         if (businessStatus != 200)
         {
             document.Dispose();
-            return (!cookieOnly && businessStatus == 401 ? Unauthorized("status-401") : Fail($"status-{businessStatus}"), null);
+            return (businessStatus == 401 ? Unauthorized("status-401") : Fail($"status-{businessStatus}"), null);
         }
 
         return (null, document);
     }
 
     /// <summary>上限まで読む。**超えたら <c>null</c>。**</summary>
-    private static async Task<byte[]?> ReadLimitedAsync(Stream stream, CancellationToken cancellationToken,
-        int maxBytes = MaxResponseBytes)
+    private static async Task<byte[]?> ReadLimitedAsync(Stream stream, CancellationToken cancellationToken)
     {
         using var buffer = new MemoryStream();
         var chunk = new byte[8192];
@@ -537,7 +506,7 @@ public sealed partial class PleasanterSessionVerifier : IPleasanterSessionVerifi
                 return buffer.ToArray();
             }
 
-            if (buffer.Length + read > maxBytes)
+            if (buffer.Length + read > MaxResponseBytes)
             {
                 return null;
             }
@@ -554,12 +523,34 @@ public sealed partial class PleasanterSessionVerifier : IPleasanterSessionVerifi
     /// </remarks>
     private static PleasanterSessionResult ParseUsers(JsonElement root, int? expectedUserId, string reasonPrefix)
     {
-        if (!TryReadSingleUser(root, allowStringNumbers: false, out var row, out var reason))
+        if (!TryGetObject(root, "Response", out var response)
+            || !response.TryGetProperty("Data", out var rows)
+            || rows.ValueKind != JsonValueKind.Array)
         {
-            return PleasanterSessionResult.Error(reasonPrefix + reason);
+            return PleasanterSessionResult.Error(reasonPrefix + "no-data");
         }
 
-        if (!TryGetPositiveInt(row, "TenantId", out var tenantId)
+        if (!response.TryGetProperty("TotalCount", out var totalCount)
+            || totalCount.ValueKind != JsonValueKind.Number
+            || !totalCount.TryGetInt32(out var total))
+        {
+            return PleasanterSessionResult.Error(reasonPrefix + "no-total-count");
+        }
+
+        if (total != 1)
+        {
+            return PleasanterSessionResult.Error(reasonPrefix + (total == 0 ? "no-row" : "multiple-rows"));
+        }
+
+        var count = rows.GetArrayLength();
+        if (count != 1)
+        {
+            return PleasanterSessionResult.Error(reasonPrefix + (count == 0 ? "no-row" : "multiple-rows"));
+        }
+
+        var row = rows[0];
+        if (row.ValueKind != JsonValueKind.Object
+            || !TryGetPositiveInt(row, "TenantId", out var tenantId)
             || !TryGetPositiveInt(row, "UserId", out var userId)
             || !row.TryGetProperty("LoginId", out var loginIdElement)
             || loginIdElement.ValueKind != JsonValueKind.String
@@ -586,42 +577,6 @@ public sealed partial class PleasanterSessionVerifier : IPleasanterSessionVerifi
             new PleasanterIdentity(tenantId, userId, loginIdElement.GetString()!.Trim(), name, deptId));
     }
 
-    internal static bool TryReadSingleUser(JsonElement root, bool allowStringNumbers, out JsonElement row, out string reason)
-    {
-        row = default;
-        if (!TryGetObject(root, "Response", out var response)
-            || !response.TryGetProperty("Data", out var rows)
-            || rows.ValueKind != JsonValueKind.Array)
-        {
-            reason = "no-data";
-            return false;
-        }
-
-        if (!response.TryGetProperty("TotalCount", out var totalCount)
-            || !TryReadInt(totalCount, allowStringNumbers, out var total))
-        {
-            reason = "no-total-count";
-            return false;
-        }
-
-        if (total != 1)
-        {
-            reason = total == 0 ? "no-row" : "multiple-rows";
-            return false;
-        }
-
-        var count = rows.GetArrayLength();
-        if (count != 1)
-        {
-            reason = count == 0 ? "no-row" : "multiple-rows";
-            return false;
-        }
-
-        row = rows[0];
-        reason = row.ValueKind == JsonValueKind.Object ? string.Empty : "invalid-row";
-        return reason.Length == 0;
-    }
-
     private static bool TryGetObject(JsonElement element, string name, out JsonElement value) =>
         element.TryGetProperty(name, out value) && value.ValueKind == JsonValueKind.Object;
 
@@ -632,14 +587,6 @@ public sealed partial class PleasanterSessionVerifier : IPleasanterSessionVerifi
             && element.ValueKind == JsonValueKind.Number
             && element.TryGetInt32(out value)
             && value > 0;
-    }
-
-    internal static bool TryReadInt(JsonElement value, bool allowStringNumbers, out int number)
-    {
-        number = 0;
-        return value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out number)
-            || allowStringNumbers && value.ValueKind == JsonValueKind.String
-                && int.TryParse(value.GetString(), NumberStyles.None, CultureInfo.InvariantCulture, out number);
     }
 
     // ---- ログ -------------------------------------------------------------
