@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageId>VehicleVision.PleasanterTools.Core.Sso</PackageId>
+    <Description>Pleasanter のログイン再利用、API キー発行状態の照合、本人による発行を共通化する .NET ライブラリ。</Description>
+    <PackageTags>pleasanter;vehiclevision;sso;authentication</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Update="README.md;LICENSING.md;LICENSE;COPYING;LICENSE-AGPL;LICENSE-COMMERCIAL.md;NOTICE;CLA.md" Pack="true" PackagePath="/" />
+    <InternalsVisibleTo Include="VehicleVision.PleasanterTools.Core.Sso.Tests" />
+  </ItemGroup>
+</Project>

@@ -31,7 +31,7 @@ Core は共通部品で、[Core.Data][nuget-data]・[Core.Mail][nuget-mail]・[C
 | [CalendarStyleCreator][repo-calendarstylecreator] | Pleasanter のカレンダーに休日を表示する CSS を生成・配置 | ツール | AGPL | 開発中 | なし |
 | [BinaryMigrator][repo-binarymigrator] | 添付ファイルの保管先を Rds・Local・AzureBlob 間で移行 | ツール | [デュアル][license-binarymigrator] | 開発中 | なし |
 | [DatabaseConverter][repo-databaseconverter] | Pleasanter の DB を SQL Server・PostgreSQL・MySQL 間で変換 | ツール | [デュアル][license-databaseconverter] | 開発中 | なし |
-| [DotNetClient][repo-dotnetclient] | Pleasanter の標準 Web API を呼ぶ .NET クライアント | ライブラリ | LGPL | 開発中 | なし |
+| [DotNetClient][repo-dotnetclient] | Pleasanter の標準 Web API を呼ぶ .NET クライアント | ライブラリ | [3層][license-dotnetclient] | 開発中 | なし |
 | [FeedIngest][repo-feedingest] | RSS / Atom をインポートし、Pleasanter のレコードを作成・更新 | ツール | AGPL | 開発中 | なし |
 | [MailIngest][repo-mailingest] | POP3 / IMAP のメールをインポートし、Pleasanter のレコードを作成・更新 | ツール | [デュアル][license-mailingest] | 開発中 | なし |
 | [Core][repo-core] | 各ツールの DB・メール・Web・CLI・契約テストの共通部品 | ライブラリ | [デュアル][license-core] | v0.6.0 | 提供元 |
@@ -45,10 +45,12 @@ Pleasanter のデータを外へ**出す**側は `…Feed`（AtomFeed・Calendar
 ### ライセンスの使い分け
 
 表の「デュアル」は **AGPL-3.0-or-later と商用の選択制**。業務インパクトが大きいツールで、有償提供の道を残します。
-「AGPL」は **AGPL-3.0-or-later 単独**。「LGPL」は **LGPL-3.0-or-later** で、
-DotNetClient をアプリへ組み込んで広く使ってもらうための選択です。
+「AGPL」は **AGPL-3.0-or-later 単独**。「3層」は利用に応じた LGPL・AGPL・商用の提供条件です。
+各パッケージの `LICENSING.md` で条件を確認できます。
 公開リポジトリは種類を問わず **CLA（貢献者許諾契約）の対象**とし、未整備のものへは順次導入します。
 商用ライセンスの相談先は、表の「デュアル」から辿れる各リポジトリの `LICENSING.md` を参照してください。
+
+[license-dotnetclient]: https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.DotNetClient/blob/develop/LICENSING.md
 
 ### 共通の仕組み
 
@@ -74,6 +76,7 @@ DotNetClient をアプリへ組み込んで広く使ってもらうための選�
 | `VehicleVision.PleasanterTools.Core.Mail` | メール送信（SMTP / Amazon SES / Azure Communication Services）・設定の読み取り・送信ワーカー（`MailOutboxWorker`） |
 | `VehicleVision.PleasanterTools.Core.Data` | DB 接続・方言差・暗号化検査・マイグレーションと排他・適用／状態確認のコマンド |
 | `VehicleVision.PleasanterTools.Core.Web` | Pleasanter の cookie による本人確認、SSO・SAML の設定の読み取りと検証、パスワード・TOTP・秘密の暗号化・復旧コード・招待・権限表、`*_FILE` の秘密ファイルの読み取り（`SecretFiles`。0.5.0 で公開済み） |
+| [`VehicleVision.PleasanterTools.Core.Sso`](src/VehicleVision.PleasanterTools.Core.Sso/README.md) | Cookie による Pleasanter のログイン再利用と、任意の API キー必須化。SQL Server・PostgreSQL・MySQL に対応。DotNetClient と同じ[3層の提供条件](src/VehicleVision.PleasanterTools.Core.Sso/LICENSING.md) |
 | `VehicleVision.PleasanterTools.Core.Contracts` | 製品群で共通の値（終了コードの値・`VVPT_PLEASANTER_*` の環境変数名）。定数だけで、処理を持たない |
 | `VehicleVision.PleasanterTools.Core.Security` | 秘密の暗号化（`SecretProtector`。AES-256-GCM・`v2$` 書式）と、鍵ファイルへの安全な書き出し（`SecretKeyFile`・`SecretKeyCommand`。0.5.0 から）。BCL だけに依存し、ASP.NET Core を持たない CLI からも参照できる。0.4.0 から公開。`Core.Web` の `SecretProtector` は、これへ委譲する互換の型 |
 | `VehicleVision.PleasanterTools.Core.Cli` | CLI の共通部品（共通のオプション・出力・終了コードの合成・環境変数と API キーの読み取り・シェル補完）。[CLI の共通仕様書][cli-spec] |
