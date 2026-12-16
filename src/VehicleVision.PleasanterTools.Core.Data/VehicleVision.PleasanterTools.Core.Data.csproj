@@ -16,6 +16,12 @@
     <PackageReference Include="FluentMigrator.Runner.SqlServer" />
     <PackageReference Include="Microsoft.Data.Sqlite" />
     <PackageReference Include="Microsoft.Data.SqlClient" />
+    <!-- 推移的な依存の固定（Issue #282）。Microsoft.Data.SqlClient 8.0.0 が Microsoft.Bcl.Cryptography 10.0.15 を引き込み、
+         GHSA-jhxf-6qff-p2jg（影響 10.0.0〜10.0.15、修正 10.0.16）に当たる。TreatWarningsAsErrors で NU1903 がエラーになるため、
+         修正版へ固定する（版は Directory.Packages.props）。
+         このパッケージ（Core.Data）を参照するアプリ・テストへも、依存として 10.0.16 以上が伝わる。
+         SqlClient 側が 10.0.16 以上を要求するようになったら、この固定は外してよい -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
     <PackageReference Include="MySqlConnector" />
     <PackageReference Include="Npgsql" />
