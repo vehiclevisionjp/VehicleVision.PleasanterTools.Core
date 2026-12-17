@@ -134,6 +134,27 @@ public sealed record MailOptions
     /// </remarks>
     public string? BaseUrl { get; init; }
 
+    /// <summary>レコードの <c>ToString()</c> から <see cref="Password"/> の値を外す。</summary>
+    /// <remarks>⚠️ **ログ・例外・文字列補間へ漏らさない。** 設定の有無だけを出す。</remarks>
+    private bool PrintMembers(System.Text.StringBuilder builder)
+    {
+        builder.Append("Enabled = ").Append(Enabled)
+            .Append(", Transport = ").Append(Transport)
+            .Append(", SesRegion = ").Append(SesRegion)
+            .Append(", AcsEndpoint = ").Append(AcsEndpoint)
+            .Append(", Host = ").Append(Host)
+            .Append(", Port = ").Append(Port)
+            .Append(", Security = ").Append(Security)
+            .Append(", UserName = ").Append(UserName)
+            .Append(", Password = ").Append(Password is null ? "<null>" : "***")
+            .Append(", FromAddress = ").Append(FromAddress)
+            .Append(", FromName = ").Append(FromName)
+            .Append(", ReplyToAddress = ").Append(ReplyToAddress)
+            .Append(", Timeout = ").Append(Timeout)
+            .Append(", BaseUrl = ").Append(BaseUrl);
+        return true;
+    }
+
     /// <summary>起点からの絶対 URL を作る。**起点が無ければ <c>null</c>。**</summary>
     /// <param name="path">先頭に <c>/</c> を付けた経路。</param>
     public string? Link(string path) =>

@@ -22,7 +22,19 @@ public sealed record PasskeyCaller(Guid UserId, string LoginId);
 /// パスワード、またはパスキーの応答（<c>login/begin</c> のオプションで得たもの）。
 /// 外部ログイン（SAML・Pleasanter）の直近性は 11.9 の具体化まで、アプリが確かめて <see cref="ExternallyVerified"/> で伝える。
 /// </summary>
-public sealed record PasskeyReauthentication(string? Password = null, string? AssertionJson = null, bool ExternallyVerified = false);
+public sealed record PasskeyReauthentication(string? Password = null, string? AssertionJson = null, bool ExternallyVerified = false)
+{
+    /// <summary>
+    /// ⚠️ ログ・例外・文字列補間へ漏らさない。<see cref="Password"/> と <see cref="AssertionJson"/> は、設定の有無だけを出す。
+    /// </summary>
+    private bool PrintMembers(System.Text.StringBuilder builder)
+    {
+        builder.Append("Password = ").Append(Password is null ? "<null>" : "***");
+        builder.Append(", AssertionJson = ").Append(AssertionJson is null ? "<null>" : "***");
+        builder.Append(", ExternallyVerified = ").Append(ExternallyVerified);
+        return true;
+    }
+}
 
 /// <summary>結果の種類。</summary>
 public enum PasskeyStatus
