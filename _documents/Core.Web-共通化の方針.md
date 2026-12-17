@@ -300,6 +300,308 @@ flowchart LR
 `SharedRateLimitingTests`（Core.Web.Tests）: 回数・窓の切替・`Retry-After`・接続元と枠ごとの別数え・不調時の台だけの数え・取り消しの伝播・関数での回数の解決・登録。
 `dotnet build -c Release` は警告 0、Web.Tests は 651 件成功。各アプリでの置き換えと実 DB（4 RDBMS）での通し試験は**未確認**。
 
+## 共通のレートリミッター（Issue #271。親 #137）
+
+Issue #143 の固定窓（`SharedRateLimiter`）に、**利用側が個別に書いていた流量制限の部品**を足した。
+追加だけで、**既存の公開 API（`IRateLimitCounter`・`SharedRateLimiter` の既存のコンストラクタと `CheckAsync`・`SharedRateLimitFilter`
+の既存のコンストラクタ・`RequireSharedRateLimit`・
+`AddSharedRateLimiter`）と既定の挙動は変えない。**
+
+根拠にした利用側の実装（2026-12-01 参照。いずれも読んだだけで、コードは複写していない。依存方針とライセンスは Core の規約に合わせて書き直した）:
+
+- McpOAuthWrapper #250（PR #257、`Bridge/McpRateLimiter.cs`・`Bridge/Kvs/KvsRateLimitStore.cs`）: 利用者ごと・全体の窓、同時実行（`using`
+  で解放）、日（タイムゾーン指定）、
+  Redis の Lua（INCR ＋期限）、保管先の障害でフェイルオープン（5 秒は保管先を呼ばない）、メトリクス、キーに数値の UserId だけを入れる設計
+- Questionnaire（`Services/SharedFixedWindowRateLimiter.cs`・`LookupGates.cs`・`AdminApiTokenRateGate.cs`・`SharedStateStores.cs`）:
+  Redis と標準の `RateLimiter`、「最初の加算から窓の長さ」（TTL 方式）の窓、障害時にこの台へ落とす・拒否する、数えずに読む、警告ログの間引き
+
+### 層と構成
+
+判定のロジックは ASP.NET Core に依存させない。**新しい部品は `Core.Web`
+の中の名前空間 `VehicleVision.PleasanterTools.Core.Web.RateLimiting`**（`Microsoft.AspNetCore.*` の型を公開しない。
+`RateLimitGuardTests` が公開型のシグネチャを反射で検査する）。HTTP への接続（フィルタ・応答・DI）はルートの名前空間 `VehicleVision.PleasanterTools.Core.Web`。
+
+新しいパッケージは作らなかった。**既存の層のどれにも収まらない**ため（`Core.Contracts` は定数だけ、`Core.Security` は暗号、`Core.Data` は DB）。
+`Core.Web` は ASP.NET Core の共有フレームワークを参照するので、ASP.NET Core を持たないプロセス（CLI・ワーカー）が使うには重い。
+**そういう利用者が現れたら、`RateLimiting` 名前空間を `Core.RateLimiting`（BCL と `Microsoft.Extensions.*` の抽象だけ）へ切り出す**（型の名前空間が変わるので、
+その時点で 1 回の移行になる。
+ここでは先回りしない）。
+
+```mermaid
+flowchart TB
+    subgraph Http["Core.Web（HTTP・DI）"]
+        Filter["SharedRateLimitFilter / RateLimitGuardFilter"]
+        Std["SharedFixedWindowRateLimiter（標準の RateLimiter）"]
+        Handler["IRateLimitRejectionHandler（429・503・JSON-RPC）"]
+    end
+    subgraph Pure["Core.Web.RateLimiting（ASP.NET Core 非依存）"]
+        Guard["RateLimitGuard（同時実行 → 窓の規則）"]
+        Conc["ConcurrencyLimiter"]
+        Win["RateWindow（固定・日・TTL）"]
+        Mem["InMemoryRateLimitCounter"]
+        Tele["RateLimitTelemetry（Metrics）"]
+    end
+    Limiter["SharedRateLimiter（失敗時の方針）"]
+    Counter["IRateLimitCounter / IRateLimitCounterAdvanced"]
+    Filter --> Limiter
+    Std --> Limiter
+    Filter --> Guard
+    Guard --> Conc
+    Guard --> Limiter
+    Limiter --> Win
+    Limiter --> Counter
+    Counter -.->|実装| Mem
+    Counter -.->|アプリが実装| Redis["Redis・DB への橋渡し"]
+```
+
+### 追加した公開 API
+
+| 型 | 役割 |
+|---|---|
+| `IRateLimitCounterAdvanced`（`: IRateLimitCounter`）・`RateLimitCount` | 窓の長さ・加える数・**数えずに読む**（`permits=0`）・残り時間に対応する数えの拡張。Redis 向けの形（下の契約）。`SharedRateLimiter` は実装されていればこちらを使う |
+| `InMemoryRateLimitCounter`（`RateLimiting`） | メモリ内の数え（単一台・試験用。期限切れの掃除と最大件数つき）。`AddInMemoryRateLimitCounter()` で登録 |
+| `RateWindow`（`RateLimiting`）・`WindowBucket` | 窓の切り方: `Fixed(長さ)`（既定。時刻に揃える）・`Daily(タイムゾーン)`（暦日）・`Ttl(長さ)`（最初の 1 回から） |
+| `SharedRateLimiter` の追加分 | `CheckAsync(key, limit, RateWindow)`・`EvaluateAsync`（3 値の結果）・`PeekAsync`（数えずに読む）・`RecordAsync`（数えるだけ）。コンストラクタに `SharedRateLimiterOptions` を足した版 |
+| `RateLimitOutcome`（`Allowed`/`Limited`/`Unavailable`）・`RateLimitResult` | 3 値の結果。既存の `RateLimitDecision`（2 値）はそのまま |
+| `SharedRateLimiterOptions`・`RateLimitFailureMode` | 失敗時の方針（`LocalFallback`〔既定〕/`FailOpen`/`FailClosed`）・`AlwaysAdvanceLocal`・`StoreBreakPeriod`・`FailClosedRetryAfter`・`WarningInterval` |
+| `SharedFixedWindowRateLimiter`（`: RateLimiter`）・`SharedRateLimitPartitions.FixedWindow(...)`・`SharedRateLimitMetadata.Unavailable` | 標準の `RateLimiter`・`PartitionedRateLimiter` として使う形（`UseRateLimiter`・`RequireRateLimiting` を変えずに共有へ置き換える） |
+| `SharedRateLimitFilter` の追加分・`RequireSharedRateLimit(policy, keySelector, limit, window)`・`RateLimitSize` | **鍵を自分で組む**（`null` は無制限）。窓の切り方を選べる。応答の書き方を差し替えられる |
+| `ConcurrencyLimiter`・`RateLimitPermit`（`IDisposable`/`IAsyncDisposable`）・`RateLimitRejection` | 同時実行（対象ごと・全体）。例外・キャンセル・二重解放でも枠が戻る |
+| `RateLimitGuard`・`RateLimitGuardOptions`・`RateLimitRule`・`RateLimitScope` | 同時実行 → 窓の規則（利用者ごと・全体・日）を 1 つの入口にまとめる。`AddRateLimitGuard(name, ...)`・`RateLimitGuardFilter`・`RequireRateLimitGuard(name, ...)` |
+| `IRateLimitRejectionHandler`・`StatusCodeRateLimitRejectionHandler`・`JsonRpcRateLimitRejectionHandler`・`RateLimitResponse` | 429・`Retry-After`（保管先の障害で断ったときは 503）。本文の形は差し替え可能（JSON-RPC エラーは MCP 向け） |
+| `RateLimitTelemetry` | `Meter` 名と指標名（`vvpt.ratelimit.rejected`・`.store_failures`・`.in_flight`） |
+| `RateLimitKey` | 鍵の組み立て（`Compose`）とハッシュ（`Hash`。HMAC-SHA256） |
+
+### 窓の方式（2026-12-01 の判断）
+
+| 方式 | 採否 | 理由 |
+|---|---|---|
+| 固定窓（時刻に揃える。`Fixed`・`Daily`） | **既定として残す** | 実装が単純で、DB の表（`Core_RateLimits`。1 鍵 1 行）にそのまま乗る。**境界をまたぐと、短時間に最大で上限の 2 倍が通る**（窓の終わり際に上限いっぱい、次の窓の始まりに上限いっぱい）。濫用の抑止が目的で、厳密な上限の保証ではない。厳しく抑えるなら短い窓と長い窓を重ねる（1 分に 60 回かつ 1 日に 5,000 回） |
+| 最初の 1 回から窓の長さ（`Ttl`） | **追加** | Redis の `PEXPIRE` で実装でき、境界の 2 倍が通る性質が無い（どの時点から見ても、窓の長さの間は上限以内）。Questionnaire がすでにこの方式。`IRateLimitCounterAdvanced` が要る（DB の表は不可） |
+| 移動窓（スライディングカウンタ） | 見送り | 前の窓の数も要るが、共有の保管先の契約は 1 鍵 1 行で前の窓の数を捨てる。実現には表の変更（またはキーを 2 つ読む）が要り、複雑になる。必要になった用途が無い |
+| トークンバケット | 見送り | 読んで計算して書く（原子的でない）。Redis なら Lua で書けるが、`HitAsync` の「1 回数えて返す」の契約に収まらない。用途が出たら、`IRateLimitCounterAdvanced` とは別の契約で足す |
+
+**既存の窓（時刻に揃える）を `Ttl` へ切り替えると、保管先の鍵の形や期限の持ち方が変わる場合は、切り替えの時点で数えが 0 に戻る。**
+Questionnaire の Redis の鍵（`{prefix}rate:{scope}:{partition}`）を保つには、`Ttl` を使い、Redis 実装が受け取った鍵を `rate:` の後ろへそのまま付ける
+（窓の番号をキーに足さない。`Ttl` のときは `windowStart` が `null`）。
+
+### `IRateLimitCounterAdvanced` の契約
+
+`AddAsync(key, windowStart, windowLength, permits, ct)` は、足した後の数と、数えが 0 に戻るまでの残り時間（`RateLimitCount`）を返す。
+
+- **`windowStart` が値（時刻揃えの窓）:** その窓の数えに足す。窓が変わっていたら `permits` に戻す。実装はキーに窓を足す（`{key}@{windowStart}`）か、行の窓を比べる。
+  期限は `windowLength`
+- **`windowStart` が `null`（`Ttl`）:** 数えが無い（期限切れ）なら `permits` から始めて期限を `windowLength` に設定する。あれば足す（**期限は延ばさない**）
+- **`permits` が 0:** **数えず**に、今の数と残り時間を返す
+- 原子的に更新する（複数台が同時に数えても、数えこぼさない）
+
+**Redis の実装は Core に置かない**（StackExchange.Redis を `Core.Web` の依存に足さない。依存は寛容ライセンスに限るが、増やさないのが原則）。参照実装（利用側が書く。
+Questionnaire の現行の Lua と同じ形。**実 Redis では試していない**。試験は Redis の挙動を模した数え `RedisLikeCounter` で契約を確かめた）:
+
+```csharp
+sealed class RedisRateLimitCounter(IConnectionMultiplexer redis, string keyPrefix) : IRateLimitCounterAdvanced
+{
+    // INCRBY で足し、最初の加算（数 == 足した数）のときだけ PEXPIRE。残りは PTTL
+    private const string Script =
+        "local count = redis.call('INCRBY', KEYS[1], ARGV[1]); " +
+        "if count == tonumber(ARGV[1]) then redis.call('PEXPIRE', KEYS[1], ARGV[2]); end; " +
+        "local ttl = redis.call('PTTL', KEYS[1]); return {count, ttl};";
+
+    public async ValueTask<RateLimitCount> AddAsync(
+        string key, long? windowStart, TimeSpan windowLength, int permits, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var redisKey = keyPrefix + "rate:" + key + (windowStart is { } w ? "@" + w : string.Empty);
+        var result = (RedisResult[]?)await redis.GetDatabase()
+            .ScriptEvaluateAsync(Script, [redisKey], [permits, Math.Max(1L, (long)windowLength.TotalMilliseconds)])
+            ?? throw new InvalidOperationException("Redis から結果が返らなかった。");
+        return new RateLimitCount((long)result[0], TimeSpan.FromMilliseconds(Math.Max(0L, (long)result[1])));
+    }
+
+    public async Task<int> HitAsync(string key, long window, CancellationToken cancellationToken = default) =>
+        (int)(await AddAsync(key, window, TimeSpan.FromHours(25), 1, cancellationToken)).Count;
+}
+```
+
+DB（Core.Data の `RateLimitStore`）は `IRateLimitCounter` のままで、時刻揃えの窓だけ（`Ttl`・`PeekAsync` は使えない。使うと例外）。
+**DB の表は要求ごとに書き込みが増える**ので、要求ごとの枠には向かない（#143 の対象のログイン試行のように、少ない枠向け）。
+
+### 失敗時の方針（名前は 1 つの体系）
+
+保管先が使えないときの方針は `SharedRateLimiterOptions.FailureMode`。**既定は今までと同じ `LocalFallback`。**
+利用側の呼び名との対応: Questionnaire の `Deny` ＝ `FailClosed`（結果は `Unavailable`。標準の `RateLimiter`
+ではリースのメタデータ `SharedRateLimitMetadata.Unavailable`、HTTP では 503）。
+
+| 方針 | 動き | 向く用途 |
+|---|---|---|
+| `LocalFallback`（既定） | この台の中だけの数えへ落とす（枠は掛け続ける。N 台なら N 倍通る） | ログインの試行など、枠が外れると困るが、止めるのも困る |
+| `FailOpen` | 数えずに通す | 流量の抑制（可用性を優先）。McpOAuthWrapper の方針 |
+| `FailClosed` | `Unavailable`（既定 5 秒後に再試行）で断る | 枠が外れること自体が危険な用途。ルックアップの枠 |
+
+- `AlwaysAdvanceLocal`（既定 `false`）: 保管先が正常なときもこの台の数えを進める。保管先が落ちた瞬間に枠が空へ戻らない代わりに、保管先が拒否した要求もこの台では数える
+- `StoreBreakPeriod`（既定 0＝毎回呼ぶ）: 失敗のあと、この時間は保管先を呼ばず方針だけを適用する（遅延の連鎖を避ける。McpOAuthWrapper は 5 秒）
+- `WarningInterval`（既定 0＝失敗のたびに警告）: 警告ログの間引き。メトリクスは間引かない
+- 方針の違う用途は、**別の `SharedRateLimiter` を作る**（`AddSharedRateLimiter(configure)` が登録するのは 1 つ。他は `new`）。保管先を呼ばない時間の状態もインスタンスごと
+- 取り消し（`OperationCanceledException`）は、どの方針でも握りつぶさず伝える
+
+### 同時実行・日・規則の並び
+
+- **同時実行（`ConcurrencyLimiter`）はこの台の中だけで数える**（複数台では「台ごとの上限」）。共有する方式は、枠を解放できないまま落ちた台の掃除（期限・ハートビート）が要り、見送った。
+  必要なら各台の上限を「全体 ÷ 台数」にする。取得は同期で、リースを `using` で受ける
+- **日の窓（`RateWindow.Daily(タイムゾーン)`）:** 窓の識別子は「その日の最初の瞬間（Unix 秒）」。夏時間の日は 23 時間・25 時間。0 時が無い日（夏時間の開始が 0 時）は、その日の最初に存在する時刻。
+  0 時が 2 回ある日は早い方。`TimeProvider`・`TimeZoneInfo` で試験できる。**Linux のコンテナで `Asia/Tokyo`
+  などを使うには tzdata が要る**（無いと `TimeZoneNotFoundException`。起動時に例外になるよう、設定の検査の時点で `Daily(...)` を作る）
+- **`RateLimitGuard` の判定の順:** 同時実行（対象 → 全体）→ 窓の規則（並べた順）。**拒否した段階より後ろは数えない**（前の段階の数えは残る）。
+  断った種類は `{対象のラベル}-{規則名}`（例: `user-window`・`user-day`・`global-window`）
+  ・`{ラベル}-concurrency`・`global-concurrency`・`store-unavailable`
+
+### 鍵・ログ・メトリクス
+
+- **鍵に秘密を入れない。** 鍵は保管先（DB の行・Redis のキー）とログに残る。入れてよいのは数値の ID・接続元 IP・枠の名前、またはそれらのハッシュ。
+  API キー・トークン・パスワード・ログイン ID・メールアドレスは不可。
+  `RateLimitKey.Compose` は部品を `:` でつなぎ、部品の `:`・`%` をエスケープする。`RateLimitKey.Hash(値, salt)`
+  は HMAC-SHA256 の先頭 16 バイト（16 進 32 文字）。
+  `RateLimitGuardOptions.HashSubjectInKey` で対象をハッシュにして鍵へ入れられる。**鍵が 200 文字（`Core_RateLimits.LimitKey` の長さ）を超えるときは、
+  自動でハッシュにする**
+- **鍵をそのまま保管先へ渡したいとき**（既存の保管先の鍵の形を保つとき）は、
+  `SharedRateLimitFilter(keySelector, ...)`・`SharedRateLimitPartitions.FixedWindow` が、渡された文字列を**エスケープせず**に使う。
+  `RateLimitKey.Compose` は使わない（IPv6 の `:` が `%3A` に変わる）
+- **ログ:** 拒否のログは、枠の名前・種類・**対象の短縮ハッシュ**だけ（`LogRawSubject` を真にしたときだけ、対象をそのまま書く。数値 ID だけと保証できるときに限る）。
+  同じ種類・対象は 1 分に 1 回へ間引く。保管先の例外のメッセージは、`SharedRateLimiter` が従来どおり例外オブジェクトとして記録する（接続文字列などを含みうる例外は、利用側のロガーの設定で扱う）
+- **メトリクス**（`Meter` 名 `VehicleVision.PleasanterTools.Core.RateLimiting`）: `vvpt.ratelimit.rejected`（`policy`・`kind`）
+  ・`vvpt.ratelimit.store_failures`（`mode`）・
+  `vvpt.ratelimit.in_flight`（`policy`。UpDownCounter。この台の中の数）。**タグに利用者・IP を入れない**（値が増え続ける）
+
+### 使い方の例
+
+AtomFeed 風（接続元 IP ごと・固定窓。**今のコードのまま**。既存の API と DB の鍵は変わらない）:
+
+```csharp
+services.AddSingleton<IRateLimitCounter, StoreRateLimitCounter>(); // Core.Data の IRateLimitStore への委譲
+services.AddSharedRateLimiter();
+app.MapPost("/login", Login).RequireSharedRateLimit("adminLogin", 10, TimeSpan.FromMinutes(5));
+```
+
+McpOAuthWrapper 風（利用者ごと・全体・同時実行・日。保管先の障害ではフェイルオープン。応答は JSON-RPC）:
+
+```csharp
+services.AddSingleton<IRateLimitCounter, RedisRateLimitCounter>(); // アプリが実装（上の参照実装）。単一台なら AddInMemoryRateLimitCounter()
+services.AddSharedRateLimiter(o =>
+{
+    o.FailureMode = RateLimitFailureMode.FailOpen;
+    o.StoreBreakPeriod = TimeSpan.FromSeconds(5);
+    o.WarningInterval = TimeSpan.FromMinutes(1);
+});
+services.AddRateLimitGuard("mcp", o =>
+{
+    o.SubjectLabel = "user";
+    o.MaxConcurrentPerSubject = 4;
+    o.MaxConcurrentGlobal = 50;
+    o.AddRule("window", RateLimitScope.Subject, 120, RateWindow.Fixed(TimeSpan.FromMinutes(1)));
+    o.AddRule("day", RateLimitScope.Subject, 5000, RateWindow.Daily("Asia/Tokyo"));
+    o.AddRule("window", RateLimitScope.Global, 3000, RateWindow.Fixed(TimeSpan.FromMinutes(1)));
+});
+
+// エンドポイントフィルタで掛ける場合
+app.MapMethods("/mcp", ["POST", "GET"], Proxy)
+   .RequireRateLimitGuard("mcp", http => http.User.FindFirst("user_id")?.Value, new JsonRpcRateLimitRejectionHandler());
+
+// プロキシの中で直接使う場合（応答の終了まで同時実行の枠を持つ）
+await using var permit = await guard.AcquireAsync(userId.ToString(CultureInfo.InvariantCulture), ct);
+if (!permit.IsAcquired)
+{
+    await new JsonRpcRateLimitRejectionHandler().WriteAsync(context, permit.Rejection!.Value);
+    return;
+}
+```
+
+標準の `RateLimiter` を共有へ置き換える（Questionnaire 風。方針名・`RequireRateLimiting` は変えない）:
+
+```csharp
+options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
+    SharedRateLimitPartitions.FixedWindow(limiter, "survey", publicId, 60, RateWindow.Ttl(TimeSpan.FromMinutes(1))));
+options.OnRejected = (ctx, ct) => { /* SharedRateLimitMetadata.Unavailable があれば 503、なければ 429 */ };
+```
+
+### 採用側の移行（Core の公開後）
+
+利用側が Core のどれを使うかの判断（Core への依存の可否そのもの）は、各リポジトリの判断で、ここでは書かない。
+
+**McpOAuthWrapper（#250 の実装からの置き換えの考え方）。** `McpRateLimiter` ≒ `RateLimitGuard`（設定 `McpRateLimit:*`
+を `RateLimitGuardOptions` へ写す）、`IRateLimitStore`・`MemoryRateLimitStore` ≒
+`IRateLimitCounterAdvanced`・`InMemoryRateLimitCounter`、`KvsRateLimitStore`（Lua）≒ アプリ側の Redis 実装（上の参照実装。
+ラッパーは窓の識別子を鍵に入れていたので、`windowStart` を鍵へ足す形で足りる）、
+`WriteRejectedAsync` ≒ `JsonRpcRateLimitRejectionHandler`、メトリクス名は `mcp.ratelimit.*` から `vvpt.ratelimit.*` へ変わる。
+差: 窓の秒数・日は `RateWindow`、ウィンドウ番号の鍵は Core が組む（ラッパーの鍵 `rl:{tenant}:w:u:{userId}:{window}` とは別。切り替えの時点で数えは 0 に戻る。
+テナントは枠の名前か対象に含める）。
+同時実行の種類名は `user-concurrency`・`global-concurrency` で同じ。
+
+**Questionnaire（Core 0.4.0 を参照。子 Issue Questionnaire#1118）。**
+
+| Questionnaire の部品 | Core の部品 |
+|---|---|
+| `ISharedRateLimitStore`（`AcquireAsync(partition, permitCount, limit, window)`） | `IRateLimitCounterAdvanced.AddAsync`（`permits`・`windowLength`。`Acquired`・`RetryAfter` の判定は `SharedRateLimiter` が行う） |
+| `RedisSharedRateLimitStore`（Lua） | アプリに残す `RedisRateLimitCounter`（Lua は同じ。鍵は `{prefix}rate:{key}`。**Questionnaire の鍵 `{prefix}rate:{scope}:{partition}` を保つには、`key` に `{scope}:{partition}` をそのまま渡す**） |
+| `SharedFixedWindowRateLimiter` | `SharedFixedWindowRateLimiter`（同名。**Questionnaire の同名の型は消す**。残すと、暗黙の using で曖昧になる）。`AlwaysAdvanceLocal = true`、`FailureMode = LocalFallback`、窓は `RateWindow.Ttl` |
+| `RateLimitPartitions.FixedWindow`・`Survey` | `SharedRateLimitPartitions.FixedWindow(limiter, scope, partition, limit, window)`。ストア無しのときのプロセス内（`GetFixedWindowLimiter`）は Questionnaire に残す、または `InMemoryRateLimitCounter` を登録して共通にする |
+| `LookupRateGate` | `SharedRateLimiter`（`FailureMode = FailClosed`。結果の `Allowed`/`Limited`/`Unavailable` が `LookupRateOutcome` に 1 対 1）。鍵は `lookup:{scope}:{key}`、窓は `Ttl`。ストア無しは `InMemoryRateLimitCounter` |
+| `AdminApiTokenRateGate`（失敗の枠） | `PeekAsync`（認証の前に数えずに読む）＋ `RecordAsync`（失敗の後に数える）。`AlwaysAdvanceLocal = true` |
+| `AdminApiTokenRateGate`（トークンの枠） | `EvaluateAsync`（鍵 `admin-token:{read\|write}:{tokenId}`、窓は `Ttl` の 1 分） |
+| `AdminApiTokenRateGate.TryMarkReported` | Questionnaire に残す（レート制限ではなく、監査の書き込みの間引き） |
+| `SharedStateWarning` | `SharedRateLimiterOptions.WarningInterval = 1 分` で置き換えられる。ただし `SharedStateWarning` は滞留（`ResponseBacklogGuard`）など、レート制限以外でも使うので、**Questionnaire に残す** |
+| `UseRateLimiter` の `GlobalLimiter`（静的資産を含む全要求。IP ごと → 公開 ID ごと）・名前付きの方針 6 本・`RequireRateLimiting`（約 30 か所） | **変えない**（`SharedRateLimitPartitions` を返すだけ） |
+
+移行の要点: (1) Core を、この変更を含む次の版へ上げ、`RedisRateLimitCounter` を書く（Lua は現行）。(2) 鍵を `{scope}:{partition}` のまま渡して、
+**デプロイ直後に数えが 0 に戻らない**ようにする。
+(3) `Ttl` を使い、窓の持ち方（最初の加算から）を保つ。(4) `SharedFixedWindowRateLimiter` ほか Questionnaire の同名・同役の型を消す。(5) 試験は Core へ移したので、
+枠の単体試験は結合試験を残して消してよい。
+**IP の枠など、Questionnaire の鍵に IPv6 のコロンが入る場合も、エスケープしない鍵のまま渡す**（`RateLimitKey.Compose` を使わない）。
+
+**AtomFeed・CalendarFeed**（Core 0.4.0 を参照。`SharedRateLimiter` を自前で持つ）は、#143 の手順のまま。今回の追加は必須ではない。
+自前の `SharedRateLimiter`・`SharedRateLimitFilter`・`RateLimitDecision` と、Core.Web の同名の型は、名前空間を同じにすると曖昧になるので、
+置き換えるときに自前の型を消す。
+
+### 既存の API と挙動を壊していないことの確認
+
+- **公開 API の差分:** Core.Web 0.5.0 の公開 DLL（`SharedRateLimiter` の追加は 0.5.0。0.6.0 は `[Obsolete]` の追加だけ）と、
+  この変更の DLL を `MetadataLoadContext` で比べた。
+  型と公開・保護メンバー 909 件のうち**削除・変更は 0 件**、追加は 288 件。`SharedRateLimiter` は、主コンストラクタから通常のコンストラクタ 2 つ（元と同じ 3 引数 ＋ 設定つき）にしたが、
+  **シグネチャは元と同じ**
+- **既存の試験:** `SharedRateLimitingTests`（#143）は変更なしで全件成功（元の `IRateLimitCounter.HitAsync(key, window, ct)` だけを実装する数えで、
+  元の挙動どおり）
+- **利用側の確認（読んだだけ）:** AtomFeed・CalendarFeed は Core.Web 0.4.0 を参照し、
+  自前の `SharedRateLimiter`・`SharedRateLimitFilter`・`RateLimitDecision`・`IRateLimitStore` を持つ（Core.Web の同名の型は使っていない）。
+  今回の追加の型名（`RateLimit*`・`InMemoryRateLimitCounter`・`SharedFixedWindowRateLimiter` ほか）で、全利用側の `src`・`tests`
+  に同名の型を定義しているのは、Questionnaire の `SharedFixedWindowRateLimiter` だけ（上の表のとおり置き換えで消す）
+- **既定の挙動:** `SharedRateLimiter` の既定（`LocalFallback`・`StoreBreakPeriod` 0・`WarningInterval` 0・`AlwaysAdvanceLocal` 偽）は、
+  元と同じ。この台だけの数えは、窓が過ぎると掃除する実装（件数の上限つき）に変えた
+
+### 確かめたこと・未確認
+
+- **試験**（`Core.Web.Tests/RateLimiting`）: 窓の境界と日のタイムゾーン（Tokyo・UTC・夏時間のニューヨーク〔23・25 時間〕・0 時に夏時間が切り替わるハバナ）、
+  固定窓の境界で上限の 2 倍が通ること、`Ttl` で通らないこと、
+  同時実行（並列 200 本・例外・キャンセル・二重解放・`await using`）、メモリ内の数え（窓の切替・期限・掃除・最大件数・並列・取り消し）、
+  失敗時の 3 方針・`AlwaysAdvanceLocal`・`StoreBreakPeriod`・`WarningInterval`、
+  `PeekAsync`・`RecordAsync`、規則の並びと「拒否した段階より後ろは数えない」、鍵・ログに秘密が出ないこと、メトリクス（拒否・処理中・保管先の失敗。タグに対象が無い）、
+  429・503・JSON-RPC の応答、フィルタ（利用者ごと・鍵の選択・`null` は無制限）、登録、ASP.NET Core の型を公開しないこと
+- **利用側の置き換え想定の契約テスト**（`QuestionnaireReplacementContractTests`）
+  : Questionnaire の共有固定窓の `RateLimiter`・ルックアップの枠・管理 API トークンの枠の挙動（別プロセスの合計・同期取得は通さない・障害時の退避と拒否・
+  鍵の形 `{prefix}rate:{scope}:{partition}`・最初の加算からの窓・数えずに読む・`0 足して読む／1 足して数える`）を、Core の部品で再現できることを、Redis の挙動を模した数えで確かめた
+- **未確認:** 実 Redis での通し（参照実装の Lua は現行の Questionnaire と同じ形だが、ここでは動かしていない）。実 DB（4 RDBMS）での `Daily` の窓・鍵の長さ。複数台での同時実行。
+  各アプリ（McpOAuthWrapper・Questionnaire）での置き換えのビルドと結合試験。メトリクスを実際の OpenTelemetry で拾うこと
+
+### 決めたこと（理由）
+
+| 決めたこと | 理由 |
+|---|---|
+| 新しいパッケージを作らず `Core.Web` の `RateLimiting` 名前空間に置く | 既存の層（Contracts は定数、Security は暗号、Data は DB）のどれにも責務が合わない。パッケージを増やすと公開手順・版の管理が増える。ASP.NET Core 非依存は反射の試験で守る |
+| Redis の実装は Core に置かない（契約と参照実装の文書だけ） | クライアントの依存を `Core.Web` に足さない。利用側が Lua を持つ（Questionnaire・McpOAuthWrapper はすでに持っている） |
+| 既定の窓は時刻に揃える固定窓のまま、`Ttl` を追加 | 既存の挙動を変えない。`Ttl` は Questionnaire の既存の挙動・鍵を保つため |
+| 失敗時の方針は `LocalFallback`/`FailOpen`/`FailClosed` の 1 体系（Questionnaire の `Deny` は `FailClosed`） | 同じ概念に名前を 2 つ作らない |
+| 方針の違う用途は別インスタンス（呼び出しごとの上書きにしない） | 保管先を呼ばない時間の状態がインスタンスの状態であり、呼び出しごとの上書きと食い違うため |
+| 対象のログは短縮ハッシュ、保管先の鍵は既定でそのまま | ログは誰でも読める場所なので既定で秘匿。保管先の鍵は運用で見たいので、既定は数値 ID などをそのまま（`HashSubjectInKey` で秘匿） |
+| `RateLimitLease` ではなく `RateLimitPermit` | `System.Threading.RateLimiting.RateLimitLease` と、同じ `using` で曖昧になるため |
+
 ## 確かめたこと・確かめていないこと
 
 - **確かめた:** Q の単体試験（本人確認・代わりの経路・所属・時間切れ）を Core へ移して通した。DI の登録（cookie を覚えない・

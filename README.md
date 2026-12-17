@@ -12,7 +12,7 @@ PleasanterTools は、ノーコード／ローコード業務基盤 [Pleasanter]
 Core は共通部品で、[Core.Data][nuget-data]・[Core.Mail][nuget-mail]・[Core.Web][nuget-web]・
 [Core.Contracts][nuget-contracts]・[Core.Cli][nuget-cli]・[Core.Security][nuget-security] と、試験用の
 [Core.Web.Testing][nuget-testing]・[Core.Cli.Testing][nuget-cli-testing] を nuget.org で公開しています
-（安定版 0.6.0。1.0.0 未満のため互換は保証しません）。
+（安定版 0.6.1。1.0.0 未満のため互換は保証しません）。
 
 ### ファミリーの一覧
 
@@ -34,7 +34,7 @@ Core は共通部品で、[Core.Data][nuget-data]・[Core.Mail][nuget-mail]・[C
 | [DotNetClient][repo-dotnetclient] | Pleasanter の標準 Web API を呼ぶ .NET クライアント | ライブラリ | LGPL | 開発中 | なし |
 | [FeedIngest][repo-feedingest] | RSS / Atom をインポートし、Pleasanter のレコードを作成・更新 | ツール | AGPL | 開発中 | なし |
 | [MailIngest][repo-mailingest] | POP3 / IMAP のメールをインポートし、Pleasanter のレコードを作成・更新 | ツール | [デュアル][license-mailingest] | 開発中 | なし |
-| [Core][repo-core] | 各ツールの DB・メール・Web・CLI・契約テストの共通部品 | ライブラリ | [デュアル][license-core] | v0.6.0 | 提供元 |
+| [Core][repo-core] | 各ツールの DB・メール・Web・CLI・契約テストの共通部品 | ライブラリ | [デュアル][license-core] | v0.6.1 | 提供元 |
 | Template（社内テンプレート） | 新しいツールのひな形と共通の開発運用を提供 | ツール | AGPL | 開発中（社内用） | なし |
 
 ### 名前の付け方
@@ -73,9 +73,9 @@ DotNetClient をアプリへ組み込んで広く使ってもらうための選�
 |---|---|
 | `VehicleVision.PleasanterTools.Core.Mail` | メール送信（SMTP / Amazon SES / Azure Communication Services）・設定の読み取り・送信ワーカー（`MailOutboxWorker`） |
 | `VehicleVision.PleasanterTools.Core.Data` | DB 接続・方言差・暗号化検査・マイグレーションと排他・適用／状態確認のコマンド |
-| `VehicleVision.PleasanterTools.Core.Web` | Pleasanter の cookie による本人確認、SSO・SAML の設定の読み取りと検証、パスワード・TOTP・秘密の暗号化・復旧コード・招待・権限表、`*_FILE` の秘密ファイルの読み取り（`SecretFiles`。0.5.0 で公開済み） |
+| `VehicleVision.PleasanterTools.Core.Web` | Pleasanter の cookie による本人確認、SSO・SAML の設定の読み取りと検証、パスワード・TOTP・秘密の暗号化・復旧コード・招待・権限表、`*_FILE` の秘密ファイルの読み取り（`SecretFiles`。0.5.0 で公開済み）、共有レート制限（`SharedRateLimiter`。0.5.0 で公開済み）と、同時実行・日（タイムゾーン）・メモリ内の数え・429／503／JSON-RPC の応答・メトリクスを足した共通のレートリミッター（未公開。[方針](_documents/Core.Web-共通化の方針.md#共通のレートリミッターissue-271親-137)） |
 | `VehicleVision.PleasanterTools.Core.Contracts` | 製品群で共通の値（終了コードの値・`VVPT_PLEASANTER_*` の環境変数名）。定数だけで、処理を持たない |
-| `VehicleVision.PleasanterTools.Core.Security` | 秘密の暗号化（`SecretProtector`。AES-256-GCM・`v2$` 書式）と、鍵ファイルへの安全な書き出し（`SecretKeyFile`・`SecretKeyCommand`。0.5.0 から）。BCL だけに依存し、ASP.NET Core を持たない CLI からも参照できる。0.4.0 から公開。`Core.Web` の `SecretProtector` は、これへ委譲する互換の型 |
+| `VehicleVision.PleasanterTools.Core.Security` | 秘密の暗号化（`SecretProtector`。AES-256-GCM・`v2$` 書式）と、鍵ファイルへの安全な書き出し（`SecretKeyFile`・`SecretKeyCommand`。0.5.0 から）、許可・拒否の評価器（`AccessEvaluator`。拒否が許可に勝つ。未公開）、Windows 認証のログイン名規則（`WindowsLoginResolver`。未公開）。BCL だけに依存し、ASP.NET Core を持たない CLI からも参照できる。0.4.0 から公開。`Core.Web` の `SecretProtector` は、これへ委譲する互換の型 |
 | `VehicleVision.PleasanterTools.Core.Cli` | CLI の共通部品（共通のオプション・出力・終了コードの合成・環境変数と API キーの読み取り・シェル補完）。[CLI の共通仕様書][cli-spec] |
 | `VehicleVision.PleasanterTools.Core.Web.Testing` | 試験用。管理画面の HTTP 契約の xUnit 基底クラス。C1〜C5 は 0.1.0 に含まれる。追加の安全性契約は未公開 |
 | `VehicleVision.PleasanterTools.Core.Cli.Testing` | 試験用。CLI の契約テストの xUnit 基底クラス（ヘルプ・エラーの ASCII、結果の出力先、終了コード表など）。各ツールが自分のテストで回す |
@@ -174,6 +174,26 @@ TOTP の不正な入力・共有鍵は不一致です。同じ時間枠の再使
 旧書式の詳細と各アプリの追随手順は
 [Core.Web 共通化の方針](_documents/Core.Web-共通化の方針.md#認証の基盤の共通化issue-92)を参照してください。
 
+### 共通のレートリミッター（Issue #271。次の版で公開予定）
+
+`Core.Web` に、複数台で数えを共有する固定窓（`SharedRateLimiter`）に加えて、**同時実行の制限・日の窓（タイムゾーン指定）・メモリ内の数え・
+429／503／JSON-RPC の応答・メトリクス・保管先の失敗時の方針（`LocalFallback`〔既定〕／`FailOpen`／`FailClosed`）**を追加します。既存の API と既定の挙動は変えません。
+Redis の実装は Core に置かず、アプリが契約（`IRateLimitCounterAdvanced`）を実装します。
+設計・窓の方式の判断・採用側の移行は [Core.Web 共通化の方針][web-policy]。**鍵には秘密を入れないでください**（鍵は保管先とログに残ります）。
+
+```csharp
+// 利用者ごと・全体・同時実行・日。保管先の障害では通す
+services.AddInMemoryRateLimitCounter(); // 複数台なら、アプリが IRateLimitCounter（Redis・DB）を登録する
+services.AddSharedRateLimiter(o => o.FailureMode = RateLimitFailureMode.FailOpen);
+services.AddRateLimitGuard("mcp", o =>
+{
+    o.MaxConcurrentPerSubject = 4;
+    o.AddRule("window", RateLimitScope.Subject, 120, RateWindow.Fixed(TimeSpan.FromMinutes(1)));
+    o.AddRule("day", RateLimitScope.Subject, 5000, RateWindow.Daily("Asia/Tokyo"));
+});
+app.MapPost("/mcp", Proxy).RequireRateLimitGuard("mcp", http => http.User.FindFirst("user_id")?.Value);
+```
+
 ## 配布と参照（nuget.org）
 
 nuget.org へ配布します（`VehicleVision.PleasanterTools.Core.` で始まるパッケージ。一覧は上の「パッケージ」）。
@@ -181,13 +201,15 @@ nuget.org へ配布します（`VehicleVision.PleasanterTools.Core.` で始ま�
 （`nuget.config` の追加も、トークンも要りません）。
 
 ```xml
-<PackageReference Include="VehicleVision.PleasanterTools.Core.Mail" Version="0.6.0" />
+<PackageReference Include="VehicleVision.PleasanterTools.Core.Mail" Version="0.6.1" />
 ```
 
 - 公開は、タグ `vX.Y.Z` の push で `release.yml` が行います（Trusted Publishing。API キーは持ちません）。
   手順は [`_documents/リリース手順書.md`][release-guide]
 - **nuget.org に出した版は削除できません**（非推奨にできるだけ）。壊したまま出すより、出さない方が安い
-- **安定版 0.6.0 を 2026-12-01 に公開しました**（タグ `v0.6.0`。パッケージ 8 本はすべて同じ版）。
+- **安定版 0.6.1 を 2026-12-16 に公開しました**（タグ `v0.6.1`。パッケージ 8 本はすべて同じ版）。
+  `Core.Data` の `Microsoft.Bcl.Cryptography` を、脆弱性（GHSA-jhxf-6qff-p2jg）の修正版 10.0.16 へ固定しました。公開 API の変更はありません。
+- 安定版 0.6.0 を 2026-12-01 に公開しました（タグ `v0.6.0`。パッケージ 8 本はすべて同じ版）。
   `Core.Web` の委譲型 `SecretProtector` に `[Obsolete]` を付けました（削除は 1.0.0 までに行います。挙動の変更はありません）。
 - 安定版 0.5.0 は 2026-11-30 に公開しました（タグ `v0.5.0`。パッケージ 8 本はすべて同じ版）。
   公開 API の追加です（破壊的変更はありません）。
