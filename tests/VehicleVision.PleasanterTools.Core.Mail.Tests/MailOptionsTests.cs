@@ -36,6 +36,33 @@ public class MailOptionsTests
     }
 
     [Fact]
+    public void ToStringにパスワードの値を出さない()
+    {
+        var options = Read([.. Minimum, ("APP_MAIL_SMTP_PASSWORD", "dummy-smtp-secret")]);
+
+        var text = options.ToString();
+
+        Assert.DoesNotContain("dummy-smtp-secret", text, StringComparison.Ordinal);
+        Assert.Contains("Password = ***", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ToStringはパスワードが無ければnullと分かる()
+    {
+        var text = Read(Minimum).ToString();
+
+        Assert.Contains("Password = <null>", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ToStringにほかの設定は出る()
+    {
+        var text = Read(Minimum).ToString();
+
+        Assert.Contains("Host = smtp.example.test", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void 既定のポートは587()
     {
         // **25 番にしない。** Azure は 25 番の外向きを塞ぐ
