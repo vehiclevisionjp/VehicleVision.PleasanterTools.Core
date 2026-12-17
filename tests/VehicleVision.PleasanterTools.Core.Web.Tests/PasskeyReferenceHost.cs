@@ -139,7 +139,7 @@ internal sealed class PasskeyReferenceHost : IAdminPasskeyContractHost
         var pending = user.TotpEnabled;
         var id = await sessions.CreateAsync(user.Id, pending ? AdminSessionKinds.Pending : AdminSessionKinds.Session,
             pending ? TimeSpan.FromMinutes(5) : SessionLifetime);
-        http.Response.Cookies.Append(pending ? "pending" : "session", id, new CookieOptions { HttpOnly = true, SameSite = SameSiteMode.Strict });
+        http.Response.Cookies.Append(pending ? "pending" : "session", id, new CookieOptions { HttpOnly = true, Secure = true, SameSite = SameSiteMode.Strict });
         return Results.Json(new { next = pending ? "totp" : "done" });
     }
 
@@ -147,7 +147,9 @@ internal sealed class PasskeyReferenceHost : IAdminPasskeyContractHost
 
     public HttpClient CreateClient()
     {
-        var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = true })
+        // Cookie は Secure つきで出すが、このホストは HTTP なので、標準の CookieContainer は送り返さない。
+        // Secure を無視する簡易の入れ物（SecureIgnoringCookieHandler）で、ブラウザが HTTPS で送る動きの代わりにする
+        var client = new HttpClient(new SecureIgnoringCookieHandler(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false }))
         {
             BaseAddress = new Uri($"http://127.0.0.1:{port}"),
         };
@@ -374,7 +376,64 @@ internal sealed class PasskeyReferenceHost : IAdminPasskeyContractHost
             // 張る前に、途中（Pending）の cookie を消す（3.1）
             context.Response.Cookies.Delete("pending");
             var id = await owner.sessions.CreateWithViaAsync(user.UserId, AdminSessionKinds.Session, SessionLifetime, via);
-            context.Response.Cookies.Append("session", id, new CookieOptions { HttpOnly = true, SameSite = SameSiteMode.Strict });
+            context.Response.Cookies.Append("session", id, new CookieOptions { HttpOnly = true, Secure = true, SameSite = SameSiteMode.Strict });
         }
+    }
+}
+
+/// <summary>
+/// テスト用の簡易 Cookie 入れ物。HTTP のテストホストでも、Secure つきの Cookie を送り返す（名前と値だけ。属性は見ない）。
+/// 呼び出し側が Cookie ヘッダを自分で付けた要求には、何も足さない。
+/// </summary>
+internal sealed class SecureIgnoringCookieHandler(HttpMessageHandler inner) : DelegatingHandler(inner)
+{
+    private readonly Dictionary<string, string> jar = [];
+
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        if (!request.Headers.Contains("Cookie"))
+        {
+            string header;
+            lock (jar)
+            {
+                header = string.Join("; ", jar.Select(c => $"{c.Key}={c.Value}"));
+            }
+
+            if (header.Length > 0)
+            {
+                request.Headers.TryAddWithoutValidation("Cookie", header);
+            }
+        }
+
+        var response = await base.SendAsync(request, cancellationToken);
+        if (response.Headers.TryGetValues("Set-Cookie", out var values))
+        {
+            lock (jar)
+            {
+                foreach (var setCookie in values)
+                {
+                    var parts = setCookie.Split(';', StringSplitOptions.TrimEntries);
+                    var pair = parts[0].Split('=', 2);
+                    if (pair.Length != 2)
+                    {
+                        continue;
+                    }
+
+                    var expired = pair[1].Length == 0 || parts.Skip(1).Any(a =>
+                        a.StartsWith("expires=", StringComparison.OrdinalIgnoreCase)
+                        && DateTimeOffset.TryParse(a["expires=".Length..], out var at) && at <= DateTimeOffset.UtcNow);
+                    if (expired)
+                    {
+                        jar.Remove(pair[0]);
+                    }
+                    else
+                    {
+                        jar[pair[0]] = pair[1];
+                    }
+                }
+            }
+        }
+
+        return response;
     }
 }
