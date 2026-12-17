@@ -27,6 +27,9 @@ public sealed record OutgoingMail(
     string? ReplyToAddress = null,
     string? BccAddress = null)
 {
+    /// <summary>差出人の @ より前の部分。ドメインは送信時点の共通設定から取得する。</summary>
+    public string? FromLocalPart { get; init; }
+
     /// <summary>送る前に形を確かめる。**おかしければ例外。**</summary>
     /// <remarks>
     /// **件名に改行を通さない。** ヘッダの途中で改行を差し込まれると、
