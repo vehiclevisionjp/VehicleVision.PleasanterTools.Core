@@ -77,8 +77,8 @@ AGPL の義務（ソースコード開示・コピーレフト）を負わずに
 
 <!-- license:begin pleasanter-note=free -->
 本ソフトウェアは、VehicleVision.PleasanterTools の各アプリケーションが共通で組み込んで使う部品（ライブラリ）です。
-Core.Web の本人確認（`PleasanterSessionVerifier`）は、Pleasanter の標準 Web API（`/api/users/get`・`/api/sessions/set`・`/api/users/{id}/get`）を
-HTTP で呼びます。Core.Data は、Pleasanter のデータベースのスキーマを参照しません。
+Core.Web は、Pleasanter の Web API を呼びません（Pleasanter の SSO の本人確認は SessionLink が担います）。
+Core.Data は、Pleasanter のデータベースのスキーマを参照しません。
 <!-- license:end pleasanter-note -->
 
 ## 依存ソフトウェアについて

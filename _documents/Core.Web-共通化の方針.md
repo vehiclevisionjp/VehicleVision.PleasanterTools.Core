@@ -6,6 +6,11 @@ AtomFeed・CalendarFeed・Questionnaire の Web 層に複製されているコ�
 Issue #74 が本人確認の第 1 段階、Issue #83 が設定とマイグレーションコマンドの第 2 段階。
 **第 2 段階では Core だけを変更した（preview.12 で公開、0.1.0 に含まれる）。各アプリは、別の作業で置き換える。**
 
+**Pleasanter SSO（本人確認の検証器と SSO の設定）は、Issue #290 で Core.Web から削除した。**
+利用者の決定（2026-12-16）で、SessionLink（NuGet `VehicleVision.PleasanterTools.SessionLink`）へ集約したため。
+下の表・節のうち SSO に関わるものは、**削除前の経緯の記録**として残す。置き換え先の対応は、SessionLink の利用マニュアルの
+「Core.Web からの置き換え」の節にある。SAML・パスキー・パスワードなど、ほかの部品は Core.Web に残る。
+
 一般の方針は [`コア化の方針.md`](コア化の方針.md)。**迷ったら移さない**（後から上げるのは簡単、下ろすのは全アプリに影響する）。
 
 ## 基準と調べ方
@@ -26,77 +31,26 @@ Issue #74 が本人確認の第 1 段階、Issue #83 が設定とマイグレー
 
 | ファイル | A/C と Q の差（アプリ名を除く） | 判断 |
 |---|---|---|
-| `PleasanterSessionVerifier.cs` | ① 接続設定（API キー）の取り方: A/C は `RuntimeSettings.Current`（同期）、Q は `IPleasanterOptionsProvider`（非同期。読めない例外を警告して「キー無し」扱い）<br>② ログで案内する設定名: A/C は `AppSettingDefinitions.*`、Q は `AppSettingsProvider.*Key`<br>③ ログの均し: A/C は `AuditText.Safe(値, 100)`、Q は `LogSafe.Text(値)`<br>④ `SessionProbeKey` の値（アプリ名だけ違う） | **移した。** ①は `IPleasanterApiConnectionSource`、②④は `PleasanterSessionVerifierSettings` で受ける。③は Q に合わせた（下記「A/C で変わること」） |
-| `PleasanterSessionVerifier.Membership.cs` | 無し（3 アプリで同一） | **移した** |
-| `PleasanterSsoOptions.cs` | ① 設定の鍵が `const`（Q の両 Options の型名付き `*Key` 参照は src 118・tests 66 か所）<br>② cookie 接頭辞（`q.` / `atomfeed_` / `calendarfeed_`）<br>③ A/C は多言語の `SettingException`、Q は日本語の `InvalidOperationException`<br>④ A/C の役割は文字列、Q は列挙。Q の列挙は複合表記も受け付ける | **第 2 段階で Core.Web へ。** 役割の列挙の解釈・例外の翻訳・既存 `const` はアプリの薄いアダプターに残す |
+| `PleasanterSessionVerifier.cs` | ① 接続設定（API キー）の取り方: A/C は `RuntimeSettings.Current`（同期）、Q は `IPleasanterOptionsProvider`（非同期。読めない例外を警告して「キー無し」扱い）<br>② ログで案内する設定名: A/C は `AppSettingDefinitions.*`、Q は `AppSettingsProvider.*Key`<br>③ ログの均し: A/C は `AuditText.Safe(値, 100)`、Q は `LogSafe.Text(値)`<br>④ `SessionProbeKey` の値（アプリ名だけ違う） | **移した。** ①は `IPleasanterApiConnectionSource`、②④は `PleasanterSessionVerifierSettings` で受ける。③は Q に合わせた（下記「A/C で変わること」）（のち Issue #290 で削除し、SessionLink へ集約） |
+| `PleasanterSessionVerifier.Membership.cs` | 無し（3 アプリで同一） | **移した**（のち Issue #290 で削除し、SessionLink へ集約） |
+| `PleasanterSsoOptions.cs` | ① 設定の鍵が `const`（Q の両 Options の型名付き `*Key` 参照は src 118・tests 66 か所）<br>② cookie 接頭辞（`q.` / `atomfeed_` / `calendarfeed_`）<br>③ A/C は多言語の `SettingException`、Q は日本語の `InvalidOperationException`<br>④ A/C の役割は文字列、Q は列挙。Q の列挙は複合表記も受け付ける | **第 2 段階で Core.Web へ。** 役割の列挙の解釈・例外の翻訳・既存 `const` はアプリの薄いアダプターに残す（のち Issue #290 で削除し、SessionLink へ集約） |
 | `SamlOptions.cs` | ①③④は SSO と同じ<br>Q の役割は定義された数値も受け付ける（SSO では数値を拒否）<br>Q だけ `FromConfiguration(IConfiguration)` を持つ | **第 2 段階で読み取りと検証を Core.Web へ。** ITfoxtec の設定生成はアプリに残す |
 | `MigrationCommand.cs` | ① Q だけ `--migrate-status`（未適用ありは終了コード 1）<br>② Q は未適用一覧と適用件数、A/C は適用済みの表示だけ<br>③ Q は固定 300 秒、A は `AppDatabase` の既定、C は引数 | **第 2 段階で Core.Data へ。** Q の出力・引数へ統一する判断は 2026-10-22 に承認済み。ロック待機は引数で受ける |
 
 「やや似ている」ファイル（`PasswordHasher`・`AdminPasswordPolicy`・`SecretProtector`・`ParameterFiles`。正規化した類似度 0.3〜0.45）は、
 第 2 段階の対象外。後述の Issue #92 で再比較して実装し、Issue #99 で保存値の読み取りを統合した。
 
-## Core.Web の公開 API
+## Core.Web の公開 API（本人確認の検証器。Issue #290 で削除）
 
-```mermaid
-flowchart LR
-    App["各アプリ"] -->|"AddPleasanterSessionVerifier(settings)"| DI["DI"]
-    App -->|"実装して登録"| Source["IPleasanterApiConnectionSource"]
-    App -->|"PleasanterSsoOptions に宣言を足す"| Options["IPleasanterSsoVerificationOptions"]
-    DI --> Verifier["PleasanterSessionVerifier"]
-    Verifier --> Source
-    Verifier -->|"cookie を転送 / API キー"| Pleasanter["Pleasanter"]
-```
+本人確認の検証器とその周辺の型は、Issue #290 で削除した。
+**`IPleasanterSessionVerifier`・`PleasanterSessionVerifier`・`PleasanterSessionStatus`・`PleasanterIdentity`・`PleasanterSessionResult`・
+`IPleasanterSsoVerificationOptions`・`IPleasanterApiConnectionSource`・`PleasanterApiConnectionSettings`・
+`PleasanterSessionVerifierSettings`・`PleasanterSessionVerifierServiceCollectionExtensions.AddPleasanterSessionVerifier`**
+の置き換え先は、SessionLink の `IPleasanterSsoClient`・`PleasanterSsoClient`・`SessionResult`・`SessionCheck` ほか。
+API キーによる代わりの経路（`IPleasanterApiConnectionSource`）は廃止し、SessionLink には足していない。
+削除した型と置き換え先の対応は、Core のリリースノートと SessionLink の利用マニュアルを参照すること。
 
-| 型 | 役割 |
-|---|---|
-| `IPleasanterSessionVerifier` / `PleasanterSessionVerifier` | cookie を転送して本人を聞く。403 なら API キーの経路、所属の制限があればグループまでたどる（Q と同じ） |
-| `PleasanterSessionStatus` / `PleasanterIdentity` / `PleasanterSessionResult` | 結果（Q と同じ形） |
-| `IPleasanterSsoVerificationOptions` | 検証器が読む設定（`Enabled`・`InternalBaseUrl`・`Timeout`・`AllowedDeptIds`・`AllowedGroupIds`・`ShouldForwardCookie`）。**各アプリの `PleasanterSsoOptions` は同じ名前と型をすでに持つ** |
-| `IPleasanterApiConnectionSource` / `PleasanterApiConnectionSettings` | 本アプリの Pleasanter 接続設定（URL と API キー）。設定の置き場はアプリごとに違うので、アプリが実装する |
-| `PleasanterSessionVerifierSettings` | アプリごとに違う値（下表） |
-| `PleasanterSessionVerifierServiceCollectionExtensions.AddPleasanterSessionVerifier` | HttpClient（**cookie を覚えない・転送を追わない・時間切れは無限**）と検証器を登録する。**3 アプリの `Program.cs` に書き写されていた設定をここへ集めた** |
-
-- 第 1 段階では設定の読み取りをアプリに残した。第 2 段階で共通化する。
-  検証器の `IPleasanterSsoVerificationOptions` は変えず、既存アプリとの互換を保つ
-- 所属の制限があるか（`HasMembershipRestriction`）は Core が `AllowedDeptIds` と `AllowedGroupIds` から決める
-  （3 アプリとも同じ式。アプリの実装の誤りで所属の確認が抜けないように）
-- 公開しないもの: ログの均し（`LogSafe`）は `internal`
-
-## アプリ固有の値の受け口
-
-| 値 | 受け口 | 例（Questionnaire） |
-|---|---|---|
-| `/api/sessions/set` に書く鍵 | `PleasanterSessionVerifierSettings.SessionProbeKey` | `VehicleVision.Questionnaire.SsoProbe` |
-| ログで案内する設定名（URL・API キー） | `BaseUrlSettingName` / `ApiKeySettingName` | `QUESTIONNAIRE_PLEASANTER_BASEURL` / `QUESTIONNAIRE_PLEASANTER_APIKEY` |
-| ログのカテゴリ | `LoggerCategory`（空なら `VehicleVision.PleasanterTools.Core.Web.PleasanterSessionVerifier`） | `VehicleVision.PleasanterTools.Questionnaire.Web.Services.PleasanterSessionVerifier` |
-| 本アプリの Pleasanter 接続設定 | `IPleasanterApiConnectionSource` の実装 | `IPleasanterOptionsProvider` から `BaseUrl` と `ApiKey` を渡す |
-| 本アプリの cookie の接頭辞 | 第 2 段階の `PleasanterSsoOptions` の引数 `ownCookiePrefix` | `q.` |
-
-## 各アプリが置き換える手順（Core.Web の公開後、各アプリの PR で）
-
-1. **`PackageReference`** で `VehicleVision.PleasanterTools.Core.Web` を参照する（Core.Data・Core.Mail と同じ版）
-2. **`PleasanterSsoOptions` の宣言に `IPleasanterSsoVerificationOptions` を足す。** 中身は変えない
-3. **`IPleasanterApiConnectionSource` を実装して登録する**
-    - Q: `IPleasanterOptionsProvider.GetAsync` の `BaseUrl` と `ApiKey` を返す
-    - A/C: `RuntimeSettings.Current.Pleasanter` の `BaseUrl` と `ApiKey` を返す
-4. **`Program.cs` の登録を置き換える。** `AddSingleton<IPleasanterSessionVerifier, PleasanterSessionVerifier>()` と
-   `AddHttpClient(PleasanterSessionVerifier.HttpClientName, …)` を消し、`AddPleasanterSessionVerifier(new() { … })` にする。
-   **`SessionProbeKey` は今の値（`VehicleVision.<アプリ>.SsoProbe`）をそのまま渡す**
-5. **アプリの `PleasanterSessionVerifier.cs` / `.Membership.cs` を消し**、名前空間を `VehicleVision.PleasanterTools.Core.Web` へ切り替える。
-   `IPleasanterSessionVerifier` を実装する試験の偽物は、引数の型を `IPleasanterSsoVerificationOptions` にする
-6. **Q の単体試験（`PleasanterSessionVerifierTests` / `PleasanterSsoMembershipTests`）は Core へ移した。** アプリ側から消してよい。
-   A/C の `PleasanterSsoTests`（アプリ全体を通す結合試験）は残す
-7. ビルドと試験を通し、[`コア化の方針.md`](コア化の方針.md) の「移行の状況」を更新する
-
-### 置き換えで変わること（注意）
-
-- **ログのカテゴリ。** 何も渡さなければ Core の型名になる。ログの量をカテゴリで絞っているなら、`LoggerCategory` に今の名前を渡す
-- **A/C: JSON でない応答のログに出す MediaType の均し方**が Q に揃う（`AuditText.Safe(値, 100)` → `LogSafe.Text(値)`。
-  空なら `(なし)`、128 文字で切って `…(切り詰め)` を添える）。**ログの文言だけで、判定は変わらない**
-- **A/C: 接続設定の読み出しが例外を投げたとき。** 今は呼び出し元へそのまま伝わる。置き換え後は
-  `FormatException`・`OverflowException`・`InvalidOperationException` なら警告して「キー無し」扱いになる（Q と同じ）。
-  `RuntimeSettings.Current` は例外を投げない作りなので、**実際の振る舞いは変わらない見込み**（A/C の実装で確かめること）
-- 接続設定の読み出しが `null` を返したときは「キー無し」として扱う（以前は Q でも例外。Core で足した防御）
+公開しないもの: ログの均し（`LogSafe`）は `internal`（パスキーなどが使うため残す）
 
 ## 第 2 段階の設計（Issue #83）
 
@@ -138,14 +92,12 @@ Q との差には、先の表に加えて次の注意がある。
 
 | 型／入口 | 引数と役割 |
 |---|---|
-| `PleasanterSsoSettingKeys` / `SamlSettingKeys` | コンストラクターへアプリの接頭辞（末尾の `_` を含む）を渡す。各 `*Key` を導く |
-| `PleasanterSsoOptions` | `IPleasanterSsoVerificationOptions` を実装。直接作るときも `ownCookiePrefix` と `defaultRegisterRole` が必須 |
+| `SamlSettingKeys`（削除前は `PleasanterSsoSettingKeys` も） | コンストラクターへアプリの接頭辞（末尾の `_` を含む）を渡す。各 `*Key` を導く |
 | `SamlOptions` | 直接作るときも `defaultRegisterRole` が必須。証明書・SLO・未登録利用者・ログイン ID の設定を保持 |
-| 両型の `FromValues` | `valueOf`・各設定キー型・`registerRoles`・`defaultRegisterRole`。SSO だけ `ownCookiePrefix` も渡す |
-| 両型の `FromConfiguration` | `IConfiguration`・アプリの `prefix`・役割の一覧と既定。SSO だけ cookie 接頭辞も渡す。内部は `FromValues` と同じ |
-| SSO の `ParseCookieNames` | 生値・`PleasanterSsoSettingKeys`・cookie 接頭辞を受ける |
+| `SamlOptions.FromValues` | `valueOf`・設定キー型・`registerRoles`・`defaultRegisterRole` |
+| `SamlOptions.FromConfiguration` | `IConfiguration`・アプリの `prefix`・役割の一覧と既定。内部は `FromValues` と同じ |
 | `AuthenticationSettingException` | `InvalidOperationException` の派生。`Error`（列挙）・不変の `Arguments`・日本語 `Message`・元の `InnerException` |
-| `PleasanterSsoUnknownUserPolicy` / `SamlUnknownUserPolicy` / `SamlLoginIdSource` | アプリ間で同じ列挙を共有する |
+| `SamlUnknownUserPolicy` / `SamlLoginIdSource` | アプリ間で同じ列挙を共有する（`PleasanterSsoUnknownUserPolicy` は削除） |
 
 役割の一覧に既定が無いなど、呼び出しコードの誤りは `ArgumentException`。
 Core はアプリの役割名を知らず、渡された一覧に大小を無視して照合し、一覧の正規名を返す。
@@ -165,6 +117,8 @@ Core はアプリの役割名を知らず、渡された一覧に大小を無視
 `AuthenticationSettingException` を捕まえ、次の文言の鍵と `Arguments`（同じ順序）を渡して
 `SettingException` にする。証明書の元の例外も渡す。日本語文言そのものを解析しない。
 引数の順序と意味は `src/VehicleVision.PleasanterTools.Core.Web/AuthenticationSettingException.cs` の列挙の宣言。
+SSO だけが使っていた種類（cookie 名・内部 URL・ブラウザ URL・ID リスト）は、Issue #290 で列挙から削除した
+（SessionLink の `PleasanterSsoSettingError` へ移った）。
 
 | Core の `Error` | A/C の `ServerMessageKeys` |
 |---|---|
@@ -172,9 +126,6 @@ Core はアプリの役割名を知らず、渡された一覧に大小を無視
 | `BooleanValueInvalid` | `SettingBooleanValueInvalid` |
 | `IntegerRangeInvalid` | `SettingIntegerRangeInvalid` |
 | `UnknownValue` | `SettingUnknownValue` |
-| `CookieNameInvalidChars` / `CookieNameOverlapsOwn` / `CookieNamesEmpty` | `SsoCookieNameInvalidChars` / `SsoCookieNameOverlapsOwn` / `SsoCookieNamesEmpty` |
-| `InternalUrlInvalid` / `BrowserUrlInvalid` | `SsoInternalUrlInvalid` / `SsoBrowserUrlInvalid` |
-| `IdListTooLong` / `IdListInvalid` | `SsoIdListTooLong` / `SsoIdListInvalid` |
 | `AbsoluteUrlInvalid` | `SettingAbsoluteUrlInvalid` |
 | `CertificateRequired` / `LoginIdClaimRequired` | `SamlCertificateRequired` / `SamlLoginIdClaimRequired` |
 | `CertificatePemIncomplete` / `CertificatePemUnreadable` | `SamlCertificatePemIncomplete` / `SamlCertificatePemUnreadable` |
