@@ -73,7 +73,7 @@ DotNetClient をアプリへ組み込んで広く使ってもらうための選�
 |---|---|
 | `VehicleVision.PleasanterTools.Core.Mail` | メール送信（SMTP / Amazon SES / Azure Communication Services）・設定の読み取り・送信ワーカー（`MailOutboxWorker`） |
 | `VehicleVision.PleasanterTools.Core.Data` | DB 接続・方言差・暗号化検査・マイグレーションと排他・適用／状態確認のコマンド |
-| `VehicleVision.PleasanterTools.Core.Web` | Pleasanter の cookie による本人確認、SSO・SAML の設定の読み取りと検証、パスワード・TOTP・秘密の暗号化・復旧コード・招待・権限表、`*_FILE` の秘密ファイルの読み取り（`SecretFiles`。0.5.0 で公開済み）、共有レート制限（`SharedRateLimiter`。0.5.0 で公開済み）と、同時実行・日（タイムゾーン）・メモリ内の数え・429／503／JSON-RPC の応答・メトリクスを足した共通のレートリミッター（未公開。[方針](_documents/Core.Web-共通化の方針.md#共通のレートリミッターissue-271親-137)） |
+| `VehicleVision.PleasanterTools.Core.Web` | SAML の設定の読み取りと検証（Pleasanter の cookie による本人確認と SSO の設定は、[SessionLink][sessionlink] へ集約したため削除済み。Issue #290）、パスワード・TOTP・秘密の暗号化・復旧コード・招待・権限表、`*_FILE` の秘密ファイルの読み取り（`SecretFiles`。0.5.0 で公開済み）、共有レート制限（`SharedRateLimiter`。0.5.0 で公開済み）と、同時実行・日（タイムゾーン）・メモリ内の数え・429／503／JSON-RPC の応答・メトリクスを足した共通のレートリミッター（未公開。[方針](_documents/Core.Web-共通化の方針.md#共通のレートリミッターissue-271親-137)） |
 | `VehicleVision.PleasanterTools.Core.Contracts` | 製品群で共通の値（終了コードの値・`VVPT_PLEASANTER_*` の環境変数名）。定数だけで、処理を持たない |
 | `VehicleVision.PleasanterTools.Core.Security` | 秘密の暗号化（`SecretProtector`。AES-256-GCM・`v2$` 書式）と、鍵ファイルへの安全な書き出し（`SecretKeyFile`・`SecretKeyCommand`。0.5.0 から）、許可・拒否の評価器（`AccessEvaluator`。拒否が許可に勝つ。未公開）、Windows 認証のログイン名規則（`WindowsLoginResolver`。未公開）。BCL だけに依存し、ASP.NET Core を持たない CLI からも参照できる。0.4.0 から公開。`Core.Web` の `SecretProtector` は、これへ委譲する互換の型 |
 | `VehicleVision.PleasanterTools.Core.Cli` | CLI の共通部品（共通のオプション・出力・終了コードの合成・環境変数と API キーの読み取り・シェル補完）。[CLI の共通仕様書][cli-spec] |
@@ -102,30 +102,22 @@ var connectionString = DatabaseConnectionString.Resolve(
 var migrator = new DatabaseMigrator(
     typeof(M0001_InitialSchema).Assembly,
     lockName: "questionnaire-startup-migrations");
-
-// Core.Web。本アプリの Pleasanter 接続設定（IPleasanterApiConnectionSource）はアプリが登録する
-builder.Services.AddPleasanterSessionVerifier(new PleasanterSessionVerifierSettings
-{
-    SessionProbeKey = "VehicleVision.Questionnaire.SsoProbe",
-    BaseUrlSettingName = "QUESTIONNAIRE_PLEASANTER_BASEURL",
-    ApiKeySettingName = "QUESTIONNAIRE_PLEASANTER_APIKEY",
-});
 ```
+
+Pleasanter の cookie による本人確認（Pleasanter SSO）は Core.Web には置きません。
+NuGet の `VehicleVision.PleasanterTools.SessionLink` を使ってください（置き換えの対応表は SessionLink の利用マニュアル）。
 
 何を Core.Web へ移し、何をアプリに残したかは [`_documents/Core.Web-共通化の方針.md`][web-policy]。
 
-### SSO・SAML 設定とマイグレーションコマンド（0.1.0 に含まれる）
+### SAML 設定とマイグレーションコマンド（0.1.0 に含まれる）
 
 ```csharp
-var sso = PleasanterSsoOptions.FromConfiguration(
-    configuration, prefix: "APP_", ownCookiePrefix: "app.",
-    registerRoles: ["Editor", "Administrator"], defaultRegisterRole: "Editor");
 var saml = SamlOptions.FromConfiguration(
     configuration, prefix: "APP_",
     registerRoles: ["Editor", "Administrator"], defaultRegisterRole: "Editor");
 
 // DB と外部設定を合成する場合は FromValues(valueOf, 設定キー型, …) を使う。
-var keys = new PleasanterSsoSettingKeys("APP_");
+var keys = new SamlSettingKeys("APP_");
 // 設定の誤りは AuthenticationSettingException（InvalidOperationException の派生）。
 // Error と Arguments から、アプリの多言語例外へ変換できる。
 
@@ -296,6 +288,7 @@ dotnet test
 [repo-feedingest]: https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.FeedIngest
 [repo-mailingest]: https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.MailIngest
 [repo-core]: https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.Core
+[sessionlink]: https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.SessionLink
 [license-questionnaire]: https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.Questionnaire/blob/develop/LICENSING.md
 [license-calendarfeed]: https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.CalendarFeed/blob/develop/LICENSING.md
 [license-atomfeed]: https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.AtomFeed/blob/develop/LICENSING.md
