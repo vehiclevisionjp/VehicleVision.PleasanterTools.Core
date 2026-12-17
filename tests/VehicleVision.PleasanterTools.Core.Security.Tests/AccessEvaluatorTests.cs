@@ -110,6 +110,16 @@ public sealed class AccessEvaluatorTests
     [Theory]
     [InlineData(0)]
     [InlineData(-5)]
+    public void 部署のIDが0以下なら部署なしとして部署の規則に当てはまらない(long dept)
+    {
+        // 許可の部署に 0 以下を書いても、部署なしの利用者は当てはまらない（Wrapper と同じ。SessionLink は 0 だけを除いていた）
+        Assert.False(Run(R(d: [dept]), R(), dept: dept).Allowed);
+        Assert.True(Run(R(), R(d: [dept]), dept: dept).Allowed);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-5)]
     public void 境界のIDも完全一致で扱う(long id)
     {
         Assert.True(Run(R(u: [id]), R(), user: id).Allowed);

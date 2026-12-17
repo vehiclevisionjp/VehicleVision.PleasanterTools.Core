@@ -44,7 +44,7 @@ public static class AccessEvaluator
     public const string DeniedReason = "access_denied_by_rule";
     public const string NotAllowedReason = "access_not_in_allow_list";
 
-    /// <param name="deptId">利用者の部署。無いときは 0（部署の規則に当てはまらない）。</param>
+    /// <param name="deptId">利用者の部署。無いときは 0（0 以下は「部署なし」として、部署の規則に当てはまらない）。</param>
     /// <param name="groupIds">利用者が所属するグループ（何を含めるかは呼び出し側が決める）。</param>
     public static AccessDecision Evaluate(AccessRules rules, long tenantId, long userId, long deptId,
         IReadOnlyCollection<long> groupIds)
@@ -77,7 +77,7 @@ public static class AccessEvaluator
             return true;
         }
 
-        if (deptId != 0 && rule.Depts.Contains(deptId))
+        if (deptId > 0 && rule.Depts.Contains(deptId))
         {
             return true;
         }
