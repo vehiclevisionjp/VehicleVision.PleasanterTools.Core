@@ -12,7 +12,7 @@ PleasanterTools は、ノーコード／ローコード業務基盤 [Pleasanter]
 Core は共通部品で、[Core.Data][nuget-data]・[Core.Mail][nuget-mail]・[Core.Web][nuget-web]・
 [Core.Contracts][nuget-contracts]・[Core.Cli][nuget-cli]・[Core.Security][nuget-security] と、試験用の
 [Core.Web.Testing][nuget-testing]・[Core.Cli.Testing][nuget-cli-testing] を nuget.org で公開しています
-（安定版 0.6.1。1.0.0 未満のため互換は保証しません）。
+（安定版 0.7.0。1.0.0 未満のため互換は保証しません）。
 
 ### ファミリーの一覧
 
@@ -34,7 +34,7 @@ Core は共通部品で、[Core.Data][nuget-data]・[Core.Mail][nuget-mail]・[C
 | [DotNetClient][repo-dotnetclient] | Pleasanter の標準 Web API を呼ぶ .NET クライアント | ライブラリ | LGPL | 開発中 | なし |
 | [FeedIngest][repo-feedingest] | RSS / Atom をインポートし、Pleasanter のレコードを作成・更新 | ツール | AGPL | 開発中 | なし |
 | [MailIngest][repo-mailingest] | POP3 / IMAP のメールをインポートし、Pleasanter のレコードを作成・更新 | ツール | [デュアル][license-mailingest] | 開発中 | なし |
-| [Core][repo-core] | 各ツールの DB・メール・Web・CLI・契約テストの共通部品 | ライブラリ | [デュアル][license-core] | v0.6.1 | 提供元 |
+| [Core][repo-core] | 各ツールの DB・メール・Web・CLI・契約テストの共通部品 | ライブラリ | [デュアル][license-core] | v0.7.0 | 提供元 |
 | Template（社内テンプレート） | 新しいツールのひな形と共通の開発運用を提供 | ツール | AGPL | 開発中（社内用） | なし |
 
 ### 名前の付け方
@@ -73,7 +73,7 @@ DotNetClient をアプリへ組み込んで広く使ってもらうための選�
 |---|---|
 | `VehicleVision.PleasanterTools.Core.Mail` | メール送信（SMTP / Amazon SES / Azure Communication Services）・設定の読み取り・送信ワーカー（`MailOutboxWorker`） |
 | `VehicleVision.PleasanterTools.Core.Data` | DB 接続・方言差・暗号化検査・マイグレーションと排他・適用／状態確認のコマンド |
-| `VehicleVision.PleasanterTools.Core.Web` | Pleasanter の cookie による本人確認、SSO・SAML の設定の読み取りと検証、パスワード・TOTP・秘密の暗号化・復旧コード・招待・権限表、`*_FILE` の秘密ファイルの読み取り（`SecretFiles`。0.5.0 で公開済み）、共有レート制限（`SharedRateLimiter`。0.5.0 で公開済み）と、同時実行・日（タイムゾーン）・メモリ内の数え・429／503／JSON-RPC の応答・メトリクスを足した共通のレートリミッター（未公開。[方針](_documents/Core.Web-共通化の方針.md#共通のレートリミッターissue-271親-137)） |
+| `VehicleVision.PleasanterTools.Core.Web` | SAML の設定の読み取りと検証（Pleasanter の cookie による本人確認と SSO の設定は、[SessionLink][sessionlink] へ集約したため削除済み。Issue #290）、パスワード・TOTP・秘密の暗号化・復旧コード・招待・権限表、`*_FILE` の秘密ファイルの読み取り（`SecretFiles`。0.5.0 で公開済み）、共有レート制限（`SharedRateLimiter`。0.5.0 で公開済み）と、同時実行・日（タイムゾーン）・メモリ内の数え・429／503／JSON-RPC の応答・メトリクスを足した共通のレートリミッター（未公開。[方針](_documents/Core.Web-共通化の方針.md#共通のレートリミッターissue-271親-137)） |
 | `VehicleVision.PleasanterTools.Core.Contracts` | 製品群で共通の値（終了コードの値・`VVPT_PLEASANTER_*` の環境変数名）。定数だけで、処理を持たない |
 | `VehicleVision.PleasanterTools.Core.Security` | 秘密の暗号化（`SecretProtector`。AES-256-GCM・`v2$` 書式）と、鍵ファイルへの安全な書き出し（`SecretKeyFile`・`SecretKeyCommand`。0.5.0 から）、許可・拒否の評価器（`AccessEvaluator`。拒否が許可に勝つ。未公開）、Windows 認証のログイン名規則（`WindowsLoginResolver`。未公開）。BCL だけに依存し、ASP.NET Core を持たない CLI からも参照できる。0.4.0 から公開。`Core.Web` の `SecretProtector` は、これへ委譲する互換の型 |
 | `VehicleVision.PleasanterTools.Core.Cli` | CLI の共通部品（共通のオプション・出力・終了コードの合成・環境変数と API キーの読み取り・シェル補完）。[CLI の共通仕様書][cli-spec] |
@@ -102,30 +102,22 @@ var connectionString = DatabaseConnectionString.Resolve(
 var migrator = new DatabaseMigrator(
     typeof(M0001_InitialSchema).Assembly,
     lockName: "questionnaire-startup-migrations");
-
-// Core.Web。本アプリの Pleasanter 接続設定（IPleasanterApiConnectionSource）はアプリが登録する
-builder.Services.AddPleasanterSessionVerifier(new PleasanterSessionVerifierSettings
-{
-    SessionProbeKey = "VehicleVision.Questionnaire.SsoProbe",
-    BaseUrlSettingName = "QUESTIONNAIRE_PLEASANTER_BASEURL",
-    ApiKeySettingName = "QUESTIONNAIRE_PLEASANTER_APIKEY",
-});
 ```
+
+Pleasanter の cookie による本人確認（Pleasanter SSO）は Core.Web には置きません。
+NuGet の `VehicleVision.PleasanterTools.SessionLink` を使ってください（置き換えの対応表は SessionLink の利用マニュアル）。
 
 何を Core.Web へ移し、何をアプリに残したかは [`_documents/Core.Web-共通化の方針.md`][web-policy]。
 
-### SSO・SAML 設定とマイグレーションコマンド（0.1.0 に含まれる）
+### SAML 設定とマイグレーションコマンド（0.1.0 に含まれる）
 
 ```csharp
-var sso = PleasanterSsoOptions.FromConfiguration(
-    configuration, prefix: "APP_", ownCookiePrefix: "app.",
-    registerRoles: ["Editor", "Administrator"], defaultRegisterRole: "Editor");
 var saml = SamlOptions.FromConfiguration(
     configuration, prefix: "APP_",
     registerRoles: ["Editor", "Administrator"], defaultRegisterRole: "Editor");
 
 // DB と外部設定を合成する場合は FromValues(valueOf, 設定キー型, …) を使う。
-var keys = new PleasanterSsoSettingKeys("APP_");
+var keys = new SamlSettingKeys("APP_");
 // 設定の誤りは AuthenticationSettingException（InvalidOperationException の派生）。
 // Error と Arguments から、アプリの多言語例外へ変換できる。
 
@@ -201,13 +193,17 @@ nuget.org へ配布します（`VehicleVision.PleasanterTools.Core.` で始ま�
 （`nuget.config` の追加も、トークンも要りません）。
 
 ```xml
-<PackageReference Include="VehicleVision.PleasanterTools.Core.Mail" Version="0.6.1" />
+<PackageReference Include="VehicleVision.PleasanterTools.Core.Mail" Version="0.7.0" />
 ```
 
 - 公開は、タグ `vX.Y.Z` の push で `release.yml` が行います（Trusted Publishing。API キーは持ちません）。
   手順は [`_documents/リリース手順書.md`][release-guide]
 - **nuget.org に出した版は削除できません**（非推奨にできるだけ）。壊したまま出すより、出さない方が安い
-- **安定版 0.6.1 を 2026-12-16 に公開しました**（タグ `v0.6.1`。パッケージ 8 本はすべて同じ版）。
+- **安定版 0.7.0 を 2026-12-17 に公開しました**（タグ `v0.7.0`。パッケージ 8 本はすべて同じ版）。
+  公開 API の追加です（破壊的変更はありません）。
+  `Core.Security` に、許可・拒否の評価器（`AccessEvaluator`）と Windows 認証のログイン名規則（`WindowsLoginResolver`）を追加しました。
+  ほかに共通のレートリミッター（`Core.Web`）と、メールのローカル部指定（`Core.Mail`）です。
+- 安定版 0.6.1 を 2026-12-16 に公開しました（タグ `v0.6.1`。パッケージ 8 本はすべて同じ版）。
   `Core.Data` の `Microsoft.Bcl.Cryptography` を、脆弱性（GHSA-jhxf-6qff-p2jg）の修正版 10.0.16 へ固定しました。公開 API の変更はありません。
 - 安定版 0.6.0 を 2026-12-01 に公開しました（タグ `v0.6.0`。パッケージ 8 本はすべて同じ版）。
   `Core.Web` の委譲型 `SecretProtector` に `[Obsolete]` を付けました（削除は 1.0.0 までに行います。挙動の変更はありません）。
@@ -292,6 +288,7 @@ dotnet test
 [repo-feedingest]: https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.FeedIngest
 [repo-mailingest]: https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.MailIngest
 [repo-core]: https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.Core
+[sessionlink]: https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.SessionLink
 [license-questionnaire]: https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.Questionnaire/blob/develop/LICENSING.md
 [license-calendarfeed]: https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.CalendarFeed/blob/develop/LICENSING.md
 [license-atomfeed]: https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.AtomFeed/blob/develop/LICENSING.md

@@ -2,8 +2,8 @@
 
   <PropertyGroup>
     <PackageId>VehicleVision.PleasanterTools.Core.Web</PackageId>
-    <Description>VehicleVision.PleasanterTools 各アプリ共通の Web 層の部品（本人確認、認証設定、パスワード・TOTP・秘密の暗号化・復旧コード・招待・権限表）。</Description>
-    <PackageTags>pleasanter;vehiclevision;aspnetcore;sso;authentication</PackageTags>
+    <Description>VehicleVision.PleasanterTools 各アプリ共通の Web 層の部品（認証設定、パスワード・TOTP・秘密の暗号化・復旧コード・招待・権限表）。</Description>
+    <PackageTags>pleasanter;vehiclevision;aspnetcore;authentication</PackageTags>
   </PropertyGroup>
 
   <ItemGroup>

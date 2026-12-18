@@ -31,20 +31,6 @@ public enum AuthenticationSettingError
     IntegerRangeInvalid,
     /// <summary>知らない値（設定名、値、使える名前を「 / 」で連結した文字列）。</summary>
     UnknownValue,
-    /// <summary>cookie 名の文字の誤り（設定名、値）。</summary>
-    CookieNameInvalidChars,
-    /// <summary>本アプリの cookie と重なる（設定名、本アプリの接頭辞、値）。</summary>
-    CookieNameOverlapsOwn,
-    /// <summary>cookie 名なし（設定名）。</summary>
-    CookieNamesEmpty,
-    /// <summary>内部 URL の誤り（設定名、値）。</summary>
-    InternalUrlInvalid,
-    /// <summary>ブラウザ URL の誤り（設定名、値）。</summary>
-    BrowserUrlInvalid,
-    /// <summary>ID リストの長さの誤り（設定名）。</summary>
-    IdListTooLong,
-    /// <summary>ID リストの値の誤り（設定名）。</summary>
-    IdListInvalid,
     /// <summary>絶対 URL の誤り（設定名、値）。</summary>
     AbsoluteUrlInvalid,
     /// <summary>署名証明書なし（設定名）。</summary>
