@@ -1,4 +1,5 @@
 using System.Net.Security;
+using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 
 namespace VehicleVision.PleasanterTools.Core.Ldap;
@@ -29,6 +30,8 @@ internal static class LdapCertificateValidation
         custom.ChainPolicy.TrustMode = X509ChainTrustMode.CustomRootTrust;
         custom.ChainPolicy.CustomTrustStore.AddRange(customRoots);
         custom.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
+        // 同じ認証局が出した、サーバー認証用でない証明書を受け付けない。
+        custom.ChainPolicy.ApplicationPolicy.Add(new Oid("1.3.6.1.5.5.7.3.1"));
         if (chain is not null)
         {
             foreach (var element in chain.ChainElements.Skip(1))

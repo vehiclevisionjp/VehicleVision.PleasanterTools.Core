@@ -1,4 +1,6 @@
+using System.Net;
 using System.Net.Security;
+using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 
@@ -80,6 +82,26 @@ public sealed class LdapTests
         using var canceled = new CancellationTokenSource();
         canceled.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => ldap.AuthenticateAsync("user", "x", canceled.Token));
+    }
+
+    [Theory]
+    [InlineData(LdapTransportSecurity.StartTls)]
+    [InlineData(LdapTransportSecurity.Ldaps)]
+    public async Task 応答しないサーバーは時間の上限で検証できない扱いにする(LdapTransportSecurity security)
+    {
+        // 接続は受けるが何も返さないサーバー。
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var ldap = new NovellLdapAuthenticator(new LdapConnectionSettings
+        {
+            Host = "127.0.0.1",
+            Port = ((IPEndPoint)listener.LocalEndpoint).Port,
+            Security = security,
+            BaseDn = "dc=example,dc=test",
+            Timeout = TimeSpan.FromSeconds(2),
+        });
+        var result = await ldap.AuthenticateAsync("user", "x", default).WaitAsync(TimeSpan.FromSeconds(30));
+        Assert.Equal(LdapOutcome.Unavailable, result);
     }
 
     [Fact]

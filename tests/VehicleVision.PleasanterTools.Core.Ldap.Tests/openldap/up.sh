@@ -73,6 +73,13 @@ cn: LDAP User Three
 sn: Three
 uid: dom\5cldapuser3
 userPassword: $LDAP_USER3_PASSWORD
+
+# 検索の途中で参照（referral）が返る状態を作る（Active Directory のドメインのルートと同じ）。
+dn: ou=ref,dc=example,dc=test
+objectClass: referral
+objectClass: extensibleObject
+ou: ref
+ref: ldap://other.example.test/ou=ref,dc=example,dc=test
 LDIF
 docker cp "$WORK/seed.ldif" $C:/tmp/seed.ldif
 docker exec $C ldapadd -x -H ldap://localhost -D cn=admin,dc=example,dc=test -w "$LDAP_ADMIN_PASSWORD" -f /tmp/seed.ldif >/dev/null

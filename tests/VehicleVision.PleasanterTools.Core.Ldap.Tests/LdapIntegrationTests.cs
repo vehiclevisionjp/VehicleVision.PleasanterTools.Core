@@ -2,8 +2,9 @@ using Microsoft.Extensions.Logging;
 
 namespace VehicleVision.PleasanterTools.Core.Ldap.Tests;
 
-// 実機の OpenLDAP に対する、NovellLdapAuthenticator の試験。環境変数 MCP_TEST_LDAP_DIR が無ければスキップする。
-// 環境は openldap/up.sh <作業ディレクトリ> で作り、そのディレクトリを MCP_TEST_LDAP_DIR ではなく CORE_TEST_LDAP_DIR に指定する。
+// 実機の OpenLDAP に対する、NovellLdapAuthenticator の試験。環境変数 CORE_TEST_LDAP_DIR が無ければスキップする。
+// 環境は openldap/up.sh <作業ディレクトリ> で作り、そのディレクトリを CORE_TEST_LDAP_DIR に指定する。
+// 種データには参照（referral）のエントリがあり、基点からの検索では参照が返る。
 public sealed class LdapIntegrationTests
 {
     private static readonly string? Directory_ = Environment.GetEnvironmentVariable("CORE_TEST_LDAP_DIR");
