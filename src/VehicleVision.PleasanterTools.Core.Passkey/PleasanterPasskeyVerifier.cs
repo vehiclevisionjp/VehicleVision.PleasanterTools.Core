@@ -25,8 +25,8 @@ public sealed class PleasanterPasskeyVerifier
 
     private readonly PleasanterPasskeyOptions options;
     private readonly IPleasanterPasskeyStore credentials;
-    private readonly IPasskeyChallengeStore challenges;
-    private readonly IPasskeyCounterStore counters;
+    private readonly IPleasanterPasskeyChallengeStore challenges;
+    private readonly IPleasanterPasskeyCounterStore counters;
     private readonly TimeProvider timeProvider;
     private readonly Fido2 fido2;
 
@@ -35,8 +35,8 @@ public sealed class PleasanterPasskeyVerifier
     public PleasanterPasskeyVerifier(
         PleasanterPasskeyOptions options,
         IPleasanterPasskeyStore credentials,
-        IPasskeyChallengeStore challenges,
-        IPasskeyCounterStore counters,
+        IPleasanterPasskeyChallengeStore challenges,
+        IPleasanterPasskeyCounterStore counters,
         TimeProvider? timeProvider = null)
     {
         ArgumentNullException.ThrowIfNull(options);

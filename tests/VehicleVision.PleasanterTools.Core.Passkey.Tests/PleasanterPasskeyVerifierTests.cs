@@ -151,7 +151,7 @@ public sealed class PleasanterPasskeyVerifierTests
     public async Task 期限が切れたチャレンジは使えない()
     {
         var time = new ManualTime();
-        var store = new InMemoryPasskeyChallengeStore(time);
+        var store = new InMemoryPleasanterPasskeyChallengeStore(time);
         await store.SaveAsync("t", "{}", time.GetUtcNow().AddMinutes(5), CancellationToken.None);
         time.Now = time.Now.AddMinutes(5);
 
@@ -166,7 +166,7 @@ public sealed class PleasanterPasskeyVerifierTests
     public void 使えないRpIdとオリジンは作成で拒否する(string rpId, string origin) =>
         Assert.Throws<ArgumentException>(() => new PleasanterPasskeyVerifier(
             new PleasanterPasskeyOptions(rpId, origin), new Context(),
-            new InMemoryPasskeyChallengeStore(), new InMemoryPasskeyCounterStore()));
+            new InMemoryPleasanterPasskeyChallengeStore(), new InMemoryPleasanterPasskeyCounterStore()));
 
     [Fact]
     public void 保存値の型は文字列にしても資格情報を出さない()
@@ -241,7 +241,7 @@ public sealed class PleasanterPasskeyVerifierTests
             SetCounter(0);
             verifier = new PleasanterPasskeyVerifier(
                 new PleasanterPasskeyOptions(RpId, Origin), this,
-                new InMemoryPasskeyChallengeStore(), new InMemoryPasskeyCounterStore());
+                new InMemoryPleasanterPasskeyChallengeStore(), new InMemoryPleasanterPasskeyCounterStore());
         }
 
         public PleasanterPasskeyRecord? Record { get; set; }

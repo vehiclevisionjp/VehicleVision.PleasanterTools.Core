@@ -3,7 +3,7 @@ using System.Collections.Concurrent;
 namespace VehicleVision.PleasanterTools.Core.Passkey;
 
 /// <summary>単一プロセス向けのチャレンジの保管。複数台の構成では、共有の保管先を使う。</summary>
-public sealed class InMemoryPasskeyChallengeStore(TimeProvider? timeProvider = null) : IPasskeyChallengeStore
+public sealed class InMemoryPleasanterPasskeyChallengeStore(TimeProvider? timeProvider = null) : IPleasanterPasskeyChallengeStore
 {
     private readonly ConcurrentDictionary<string, (string Json, DateTimeOffset ExpiresAt)> entries = new(StringComparer.Ordinal);
     private readonly TimeProvider time = timeProvider ?? TimeProvider.System;
@@ -29,7 +29,7 @@ public sealed class InMemoryPasskeyChallengeStore(TimeProvider? timeProvider = n
 /// <summary>
 /// 単一プロセス向けのカウンターの保管。<b>再起動で消える</b>ため、本番では永続する保管先を使う。
 /// </summary>
-public sealed class InMemoryPasskeyCounterStore : IPasskeyCounterStore
+public sealed class InMemoryPleasanterPasskeyCounterStore : IPleasanterPasskeyCounterStore
 {
     private readonly Dictionary<string, uint> counters = new(StringComparer.Ordinal);
     private readonly Lock gate = new();

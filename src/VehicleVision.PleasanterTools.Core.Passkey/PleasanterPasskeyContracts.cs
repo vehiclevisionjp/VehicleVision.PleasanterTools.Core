@@ -26,7 +26,7 @@ public interface IPleasanterPasskeyStore
 }
 
 /// <summary>発行したチャレンジ（オプション JSON）の保管先。</summary>
-public interface IPasskeyChallengeStore
+public interface IPleasanterPasskeyChallengeStore
 {
     /// <summary>同じキーの前の内容は置き換える。</summary>
     Task SaveAsync(string key, string optionsJson, DateTimeOffset expiresAt, CancellationToken cancellationToken);
@@ -39,7 +39,7 @@ public interface IPasskeyChallengeStore
 }
 
 /// <summary>署名カウンターの最大値の保管先。本体の DB へは書けないため、製品側の状態に持つ。</summary>
-public interface IPasskeyCounterStore
+public interface IPleasanterPasskeyCounterStore
 {
     /// <summary>
     /// 本体の値と保管した値の大きい方を下限にする。下限か <paramref name="signCount"/> のどちらかが 0 でなく、
