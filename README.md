@@ -10,9 +10,10 @@ PleasanterTools は、ノーコード／ローコード業務基盤 [Pleasanter]
 **「孫の手」として当社が作っているツール群**です。
 運営: 株式会社ピー・エム・シー ITソリューション事業部 / PMC Co., Ltd. IT Solution Div.
 Core は共通部品で、[Core.Data][nuget-data]・[Core.Mail][nuget-mail]・[Core.Web][nuget-web]・
-[Core.Contracts][nuget-contracts]・[Core.Cli][nuget-cli]・[Core.Security][nuget-security] と、試験用の
+[Core.Contracts][nuget-contracts]・[Core.Cli][nuget-cli]・[Core.Security][nuget-security]・
+[Core.Ldap][nuget-ldap]・[Core.Passkey][nuget-passkey] と、試験用の
 [Core.Web.Testing][nuget-testing]・[Core.Cli.Testing][nuget-cli-testing] を nuget.org で公開しています
-（安定版 0.8.0。1.0.0 未満のため互換は保証しません）。
+（安定版 0.9.0。1.0.0 未満のため互換は保証しません）。
 
 ### ファミリーの一覧
 
@@ -34,7 +35,7 @@ Core は共通部品で、[Core.Data][nuget-data]・[Core.Mail][nuget-mail]・[C
 | [DotNetClient][repo-dotnetclient] | Pleasanter の標準 Web API を呼ぶ .NET クライアント | ライブラリ | LGPL | 開発中 | なし |
 | [FeedIngest][repo-feedingest] | RSS / Atom をインポートし、Pleasanter のレコードを作成・更新 | ツール | AGPL | 開発中 | なし |
 | [MailIngest][repo-mailingest] | POP3 / IMAP のメールをインポートし、Pleasanter のレコードを作成・更新 | ツール | [デュアル][license-mailingest] | 開発中 | なし |
-| [Core][repo-core] | 各ツールの DB・メール・Web・CLI・契約テストの共通部品 | ライブラリ | [デュアル][license-core] | v0.8.0 | 提供元 |
+| [Core][repo-core] | 各ツールの DB・メール・Web・CLI・契約テストの共通部品 | ライブラリ | [デュアル][license-core] | v0.9.0 | 提供元 |
 | Template（社内テンプレート） | 新しいツールのひな形と共通の開発運用を提供 | ツール | AGPL | 開発中（社内用） | なし |
 
 ### 名前の付け方
@@ -75,9 +76,9 @@ DotNetClient をアプリへ組み込んで広く使ってもらうための選�
 | `VehicleVision.PleasanterTools.Core.Data` | DB 接続・方言差・暗号化検査・マイグレーションと排他・適用／状態確認のコマンド |
 | `VehicleVision.PleasanterTools.Core.Web` | SAML の設定の読み取りと検証（Pleasanter の cookie による本人確認と SSO の設定は、[SessionLink][sessionlink] へ集約したため削除済み。Issue #290）、パスワード・TOTP・秘密の暗号化・復旧コード・招待・権限表、`*_FILE` の秘密ファイルの読み取り（`SecretFiles`。0.5.0 で公開済み）、共有レート制限（`SharedRateLimiter`。0.5.0 で公開済み）と、同時実行・日（タイムゾーン）・メモリ内の数え・429／503／JSON-RPC の応答・メトリクスを足した共通のレートリミッター（未公開。[方針](_documents/Core.Web-共通化の方針.md#共通のレートリミッターissue-271親-137)） |
 | `VehicleVision.PleasanterTools.Core.Contracts` | 製品群で共通の値（終了コードの値・`VVPT_PLEASANTER_*` の環境変数名）。定数だけで、処理を持たない |
-| `VehicleVision.PleasanterTools.Core.Security` | 秘密の暗号化（`SecretProtector`。AES-256-GCM・`v2$` 書式）と、鍵ファイルへの安全な書き出し（`SecretKeyFile`・`SecretKeyCommand`。0.5.0 から）、許可・拒否の評価器（`AccessEvaluator`。拒否が許可に勝つ。未公開）、Windows 認証のログイン名規則（`WindowsLoginResolver`。未公開）。TOTP の照合（`TotpCode`）と、使用済みの時間枠・試行制限・1 回だけ使える票の契約とメモリの実装（`AttemptGuard` など。未公開）。BCL だけに依存し、ASP.NET Core を持たない CLI からも参照できる。0.4.0 から公開。`Core.Web` の `SecretProtector` は、これへ委譲する互換の型 |
-| `VehicleVision.PleasanterTools.Core.Ldap` | LDAP の ID・パスワードの検証（検索用アカウントで DN を引いて再バインド）。LDAPS／StartTLS が必須で、証明書の検証は無効にできない。未公開 |
-| `VehicleVision.PleasanterTools.Core.Passkey` | Pleasanter 本体に登録済みのパスキーの検証（UV 必須・チャレンジは使い捨て）。本体の DB へは書かない。外部依存は `Fido2` だけ。未公開 |
+| `VehicleVision.PleasanterTools.Core.Security` | 秘密の暗号化（`SecretProtector`。AES-256-GCM・`v2$` 書式）と、鍵ファイルへの安全な書き出し（`SecretKeyFile`・`SecretKeyCommand`。0.5.0 から）、許可・拒否の評価器（`AccessEvaluator`。拒否が許可に勝つ。0.7.0 から）、Windows 認証のログイン名規則（`WindowsLoginResolver`。0.7.0 から）。TOTP の照合（`TotpCode`）と、使用済みの時間枠・試行制限・1 回だけ使える票の契約とメモリの実装（`AttemptGuard` など。0.9.0 から）。BCL だけに依存し、ASP.NET Core を持たない CLI からも参照できる。0.4.0 から公開。`Core.Web` の `SecretProtector` は、これへ委譲する互換の型 |
+| `VehicleVision.PleasanterTools.Core.Ldap` | LDAP の ID・パスワードの検証（検索用アカウントで DN を引いて再バインド）。LDAPS／StartTLS が必須で、証明書の検証は無効にできない。0.9.0 から公開 |
+| `VehicleVision.PleasanterTools.Core.Passkey` | Pleasanter 本体に登録済みのパスキーの検証（UV 必須・チャレンジは使い捨て）。本体の DB へは書かない。外部依存は `Fido2` だけ。0.9.0 から公開 |
 | `VehicleVision.PleasanterTools.Core.Cli` | CLI の共通部品（共通のオプション・出力・終了コードの合成・環境変数と API キーの読み取り・シェル補完）。[CLI の共通仕様書][cli-spec] |
 | `VehicleVision.PleasanterTools.Core.Web.Testing` | 試験用。管理画面の HTTP 契約の xUnit 基底クラス。C1〜C5 は 0.1.0 に含まれる。追加の安全性契約は未公開 |
 | `VehicleVision.PleasanterTools.Core.Cli.Testing` | 試験用。CLI の契約テストの xUnit 基底クラス（ヘルプ・エラーの ASCII、結果の出力先、終了コード表など）。各ツールが自分のテストで回す |
@@ -195,13 +196,16 @@ nuget.org へ配布します（`VehicleVision.PleasanterTools.Core.` で始ま�
 （`nuget.config` の追加も、トークンも要りません）。
 
 ```xml
-<PackageReference Include="VehicleVision.PleasanterTools.Core.Mail" Version="0.8.0" />
+<PackageReference Include="VehicleVision.PleasanterTools.Core.Mail" Version="0.9.0" />
 ```
 
 - 公開は、タグ `vX.Y.Z` の push で `release.yml` が行います（Trusted Publishing。API キーは持ちません）。
   手順は [`_documents/リリース手順書.md`][release-guide]
 - **nuget.org に出した版は削除できません**（非推奨にできるだけ）。壊したまま出すより、出さない方が安い
-- **安定版 0.8.0 を 2026-12-18 に公開しました**（タグ `v0.8.0`。パッケージ 8 本はすべて同じ版）。
+- **安定版 0.9.0 を 2026-12-23 に公開しました**（タグ `v0.9.0`。パッケージ 10 本はすべて同じ版）。
+  `Core.Ldap` と `Core.Passkey` を新しく公開し、`Core.Security` に TOTP の照合と試行制限の部品を追加しました。
+  公開 API の追加です（破壊的変更はありません）。実物の Active Directory・Pleasanter 本体・認証器では未確認です。
+- 安定版 0.8.0 を 2026-12-18 に公開しました（タグ `v0.8.0`。パッケージ 8 本はすべて同じ版）。
   `Core.Web` の Pleasanter SSO 用の公開 API を削除しました。本人確認と所属確認には
   [SessionLink 0.7.0](https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.SessionLink/releases/tag/v0.7.0)
   を使用してください。[置き換え先の一覧](https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.Core/pull/305)
@@ -311,6 +315,8 @@ dotnet test
 [nuget-testing]: https://www.nuget.org/packages/VehicleVision.PleasanterTools.Core.Web.Testing
 [nuget-contracts]: https://www.nuget.org/packages/VehicleVision.PleasanterTools.Core.Contracts
 [nuget-security]: https://www.nuget.org/packages/VehicleVision.PleasanterTools.Core.Security
+[nuget-ldap]: https://www.nuget.org/packages/VehicleVision.PleasanterTools.Core.Ldap
+[nuget-passkey]: https://www.nuget.org/packages/VehicleVision.PleasanterTools.Core.Passkey
 [nuget-cli]: https://www.nuget.org/packages/VehicleVision.PleasanterTools.Core.Cli
 [nuget-cli-testing]: https://www.nuget.org/packages/VehicleVision.PleasanterTools.Core.Cli.Testing
 [family-operations]: https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.Core/blob/develop/_documents/ファミリーの共通運用の情報.md
