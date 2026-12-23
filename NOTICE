@@ -18,10 +18,12 @@ SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-PMC-Commercial
 
 名称 / バージョン / ライセンス / 入手元
 
+  Novell.Directory.Ldap.NETStandard 4.0.0 / MIT / https://www.nuget.org/packages/Novell.Directory.Ldap.NETStandard/4.0.0
+    （LDAP の接続。https://github.com/dsbenghe/Novell.Directory.Ldap.NETStandard/blob/master/LICENSE を確認、参照日 2026-12-22）
   Otp.NET 1.4.1 / MIT / https://www.nuget.org/packages/Otp.NET/1.4.1
     （TOTP の計算。https://github.com/kspearrin/Otp.NET/blob/master/LICENSE.txt を確認、参照日 2026-10-22）
   Fido2 4.3.3 / MIT / https://www.nuget.org/packages/Fido2/4.3.3
-    （管理画面のパスキー（WebAuthn）の検証。Fido2NetLib。ライセンスは NuGet の licenseExpression と、
+    （パスキー（WebAuthn）の検証。Core.Web の管理画面と、Core.Passkey の本体に登録済みのパスキーの検証。Fido2NetLib。ライセンスは NuGet の licenseExpression（2026-12-23 に 4.3.3 の nuspec を再確認）と、
       https://github.com/passwordless-lib/fido2-net-lib/blob/master/LICENSE.txt（MIT License）を確認、参照日 2026-11-25。
       net8.0 と net10.0 に対応。推移的に Fido2.Models（MIT）・Microsoft.IdentityModel.JsonWebTokens（MIT）・
       System.Formats.Cbor（MIT）・NSec.Cryptography 25.4.0（MIT）を伴う。
@@ -55,9 +57,9 @@ SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-PMC-Commercial
   Microsoft.Extensions.DependencyInjection 11.0.0 / MIT
   Microsoft.Extensions.Configuration.Abstractions 11.0.0 / MIT
   Microsoft.Extensions.Logging.Abstractions 11.0.0 / MIT
-  MailKit 5.0.0 / MIT / https://github.com/jstedfast/MailKit
+  MailKit 5.1.1 / MIT / https://github.com/jstedfast/MailKit
     （メールの送信。MimeKit と BouncyCastle.Cryptography（いずれも MIT）を推移的に伴う）
-  AWSSDK.SimpleEmailV2 4.1.1 / Apache-2.0 / https://github.com/aws/aws-sdk-net
+  AWSSDK.SimpleEmailV2 4.1.101 / Apache-2.0 / https://github.com/aws/aws-sdk-net
     （Amazon SES の送信経路。IAM ロールで通るので、保管する秘密が 0 になる）
   Azure.Communication.Email 1.1.0 / MIT / https://github.com/Azure/azure-sdk-for-net
     （Azure Communication Services の送信経路。マネージド ID で通る）
@@ -75,8 +77,8 @@ SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-PMC-Commercial
 
 試験の実行にだけ使うもの（成果物には入らない）
 
-  xunit.runner.visualstudio 4.0.1 / Apache-2.0
-  Microsoft.NET.Test.Sdk 18.12.0 / MIT
+  xunit.runner.visualstudio 4.0.2 / Apache-2.0
+  Microsoft.NET.Test.Sdk 18.13.0 / MIT
   coverlet.collector 10.1.1 / MIT
   Microsoft.Extensions.Configuration 11.0.0 / MIT
     （設定の読み取りを試すのに使う）

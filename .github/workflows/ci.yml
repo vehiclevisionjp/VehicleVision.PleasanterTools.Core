@@ -47,6 +47,21 @@ jobs:
       # 配布できる形になっているかを、公開しなくても確かめる
       - run: dotnet pack -c Release --no-build -o artifacts
 
+  ldap-tests:
+    # Core.Ldap を、実際の OpenLDAP（TLS 付き）に対して確かめる
+    name: ldap-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - run: bash tests/VehicleVision.PleasanterTools.Core.Ldap.Tests/openldap/up.sh "$RUNNER_TEMP"
+      - run: dotnet test -c Release tests/VehicleVision.PleasanterTools.Core.Ldap.Tests
+        env:
+          CORE_TEST_LDAP_DIR: ${{ runner.temp }}
+
   sdk-consistency:
     # 各アプリと SDK 指定がずれていないかを見張る（ばらつきの再発防止）。
     # 基準値は各アプリの global.json と同じ（Pleasanter 本体に揃えた値）

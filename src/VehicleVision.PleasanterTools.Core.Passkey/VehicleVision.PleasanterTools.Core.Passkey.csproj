@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <PackageId>VehicleVision.PleasanterTools.Core.Passkey</PackageId>
+    <Description>VehicleVision.PleasanterTools 各ツール・各アプリ共通の、Pleasanter 本体に登録済みのパスキーの検証。本体の DB へは書かない。ASP.NET Core の共有フレームワークを必要としない。</Description>
+    <PackageTags>pleasanter;vehiclevision;passkey;webauthn;authentication</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Fido2" />
+  </ItemGroup>
+
+</Project>
