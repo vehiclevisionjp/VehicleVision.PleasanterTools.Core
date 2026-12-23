@@ -45,6 +45,7 @@ Questionnaire ほか）が共通で使う、コア部分の実装。** アプリ
 | `VehicleVision.PleasanterTools.Core.Data` | DB 接続・方言差・接続の暗号化検査・起動時マイグレーションと排他 |
 | `VehicleVision.PleasanterTools.Core.Web` | Web 層の部品（認証設定・パスワード・TOTP・パスキー・共有レート制限など。Pleasanter SSO は SessionLink へ集約） |
 | `VehicleVision.PleasanterTools.Core.Security` | 秘密の暗号化（`SecretProtector`。AES-256-GCM）と鍵ファイルの安全な書き出し（`SecretKeyFile`）。BCL だけに依存し、ASP.NET Core を持たない |
+| `VehicleVision.PleasanterTools.Core.Ldap` | LDAP の ID・パスワードの検証。依存は Novell.Directory.Ldap とログの抽象だけ |
 | `VehicleVision.PleasanterTools.Core.Passkey` | Pleasanter 本体に登録済みのパスキーの検証（`PleasanterPasskeyVerifier`）。外部依存は `Fido2` だけで、ASP.NET Core を持たない |
 | `VehicleVision.PleasanterTools.Core.Contracts` | 製品群で共通の値（終了コードの値・`VVPT_PLEASANTER_*` の環境変数名）。定数だけで、処理を持たない |
 | `VehicleVision.PleasanterTools.Core.Cli` | CLI の共通部品（共通のオプション・出力・終了コードの合成・環境変数と API キーの読み取り・補完）。BCL と `Core.Contracts` だけに依存 |
