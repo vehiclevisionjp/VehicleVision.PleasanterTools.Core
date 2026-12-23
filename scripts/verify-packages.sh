@@ -22,7 +22,7 @@ VERSION=$2
 PREFIX=VehicleVision.PleasanterTools.Core
 
 # 期待するパッケージの集合（ID の接尾辞。接頭辞は PREFIX）
-EXPECTED=(Mail Data Web Web.Testing Cli Contracts Cli.Testing Security)
+EXPECTED=(Mail Data Web Web.Testing Cli Contracts Cli.Testing Security Ldap)
 
 # 同じリポジトリのパッケージへの依存（接尾辞。依存先をカンマで並べる。無ければ空）。
 # Core.Data は Core.Cli を参照しない（_documents/コア化の方針.md）
@@ -35,6 +35,7 @@ declare -A EXPECTED_INTERNAL_DEPS=(
     [Cli]="Contracts"
     [Cli.Testing]="Cli,Contracts"
     [Security]=""
+    [Ldap]=""
 )
 
 fail=0
