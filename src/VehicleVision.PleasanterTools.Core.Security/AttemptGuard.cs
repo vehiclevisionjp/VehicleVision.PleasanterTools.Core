@@ -33,6 +33,8 @@ public sealed class AttemptGuard
         }
 
         var acquired = new List<string>(rules.Count);
+        // 戻す操作は、この 1 つを通す（途中で失敗しても、同じ鍵を 2 回戻さない）。
+        var lease = new AttemptLease(_store, acquired);
         try
         {
             foreach (var rule in rules)
@@ -41,7 +43,7 @@ public sealed class AttemptGuard
                 var key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(rule.Key)));
                 if (!await _store.TryAcquireAsync(key, rule.Limit, _window, cancellationToken).ConfigureAwait(false))
                 {
-                    await new AttemptLease(_store, acquired).ReleaseAsync(CancellationToken.None).ConfigureAwait(false);
+                    await lease.ReleaseAsync(CancellationToken.None).ConfigureAwait(false);
                     return null;
                 }
 
@@ -52,7 +54,7 @@ public sealed class AttemptGuard
         {
             try
             {
-                await new AttemptLease(_store, acquired).ReleaseAsync(CancellationToken.None).ConfigureAwait(false);
+                await lease.ReleaseAsync(CancellationToken.None).ConfigureAwait(false);
             }
             catch (Exception)
             {
@@ -62,7 +64,7 @@ public sealed class AttemptGuard
             throw;
         }
 
-        return new AttemptLease(_store, acquired);
+        return lease;
     }
 }
 
