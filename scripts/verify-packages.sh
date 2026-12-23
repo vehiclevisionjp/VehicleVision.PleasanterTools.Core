@@ -97,12 +97,12 @@ for s in "${EXPECTED[@]}"; do
 done
 
 # Core.Security は、CLI（ASP.NET Core を持たないプロセス）からも参照できることが存在理由。
-# 依存（パッケージ・フレームワーク）が 1 つでも入っていたら失敗にする
+# フレームワーク参照と、Fido2 以外のパッケージへの依存が入っていたら失敗にする
 security="$DIR/$PREFIX.Security.$VERSION.nupkg"
 if [ -f "$security" ]; then
     security_nuspec=$(unzip -p "$security" '*.nuspec' | tr -d '')
-    if printf '%s' "$security_nuspec" | grep -Eq '<dependency |<frameworkReference'; then
-        error "$PREFIX.Security: 依存（パッケージ・フレームワーク）が入っている。BCL だけに依存すること"
+    if printf '%s' "$security_nuspec" | sed 's/<dependency id="Fido2"[^>]*>//g' | grep -Eq '<dependency |<frameworkReference'; then
+        error "$PREFIX.Security: 許可していない依存（パッケージ・フレームワーク）が入っている。BCL と Fido2 だけに依存すること"
     fi
 fi
 

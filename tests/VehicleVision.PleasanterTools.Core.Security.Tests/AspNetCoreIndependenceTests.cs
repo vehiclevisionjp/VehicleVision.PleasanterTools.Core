@@ -4,7 +4,7 @@ namespace VehicleVision.PleasanterTools.Core.Security.Tests;
 
 /// <summary>
 /// Core.Security は、CLI（ASP.NET Core を持たないプロセス）からも参照できることが存在理由。
-/// ASP.NET Core の共有フレームワークや外部パッケージへの依存が入り込んだら、ここで落とす。
+/// ASP.NET Core の共有フレームワークや、許可していない外部パッケージへの依存が入り込んだら、ここで落とす。
 /// </summary>
 public sealed class AspNetCoreIndependenceTests
 {
@@ -20,13 +20,15 @@ public sealed class AspNetCoreIndependenceTests
     }
 
     [Fact]
-    public void プロジェクトはFrameworkReferenceもPackageReferenceもProjectReferenceも持たない()
+    public void プロジェクトの依存はFido2だけでFrameworkReferenceとProjectReferenceは持たない()
     {
         var csproj = FindCsproj();
         var document = XDocument.Load(csproj);
 
         Assert.Empty(document.Descendants("FrameworkReference"));
-        Assert.Empty(document.Descendants("PackageReference"));
+        Assert.Equal(
+            ["Fido2"],
+            document.Descendants("PackageReference").Select(element => element.Attribute("Include")?.Value));
         Assert.Empty(document.Descendants("ProjectReference"));
     }
 
