@@ -6,7 +6,7 @@ using System.Text.Json;
 using Fido2NetLib;
 using Fido2NetLib.Objects;
 
-namespace VehicleVision.PleasanterTools.Core.Security;
+namespace VehicleVision.PleasanterTools.Core.Passkey;
 
 /// <summary>
 /// Pleasanter 本体に登録済みのパスキーで本人確認する。登録・削除はしない。本体の DB へは書かない。

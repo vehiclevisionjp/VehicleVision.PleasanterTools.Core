@@ -2,13 +2,8 @@
 
   <PropertyGroup>
     <PackageId>VehicleVision.PleasanterTools.Core.Security</PackageId>
-    <Description>VehicleVision.PleasanterTools 各ツール・各アプリ共通の秘密の暗号化（AES-256-GCM、v2$ 書式）。本体に登録済みのパスキーの検証（Fido2）も持つ。ASP.NET Core の共有フレームワークを必要としない。</Description>
-    <PackageTags>pleasanter;vehiclevision;security;encryption;aes-gcm;passkey</PackageTags>
+    <Description>VehicleVision.PleasanterTools 各ツール・各アプリ共通の秘密の暗号化（AES-256-GCM、v2$ 書式）。BCL だけに依存し、ASP.NET Core の共有フレームワークを必要としない。</Description>
+    <PackageTags>pleasanter;vehiclevision;security;encryption;aes-gcm</PackageTags>
   </PropertyGroup>
-
-  <!-- 外部パッケージは Fido2（本体のパスキーの検証。Issue #318）だけ。ASP.NET Core は持ち込まない -->
-  <ItemGroup>
-    <PackageReference Include="Fido2" />
-  </ItemGroup>
 
 </Project>

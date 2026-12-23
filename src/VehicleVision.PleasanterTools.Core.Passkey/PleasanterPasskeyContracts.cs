@@ -1,4 +1,4 @@
-namespace VehicleVision.PleasanterTools.Core.Security;
+namespace VehicleVision.PleasanterTools.Core.Passkey;
 
 /// <summary>パスキーを検証する側の固定値。要求のヘッダからは決めない。</summary>
 /// <param name="RpId">本体の <c>Passkeys</c> を登録したときの RP ID（本体の <c>ServerDomain</c>）。</param>

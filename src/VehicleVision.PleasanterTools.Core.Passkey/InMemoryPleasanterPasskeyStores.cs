@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
 
-namespace VehicleVision.PleasanterTools.Core.Security;
+namespace VehicleVision.PleasanterTools.Core.Passkey;
 
 /// <summary>単一プロセス向けのチャレンジの保管。複数台の構成では、共有の保管先を使う。</summary>
 public sealed class InMemoryPasskeyChallengeStore(TimeProvider? timeProvider = null) : IPasskeyChallengeStore

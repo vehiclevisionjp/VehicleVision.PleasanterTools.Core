@@ -22,7 +22,7 @@ VERSION=$2
 PREFIX=VehicleVision.PleasanterTools.Core
 
 # 期待するパッケージの集合（ID の接尾辞。接頭辞は PREFIX）
-EXPECTED=(Mail Data Web Web.Testing Cli Contracts Cli.Testing Security)
+EXPECTED=(Mail Data Web Web.Testing Cli Contracts Cli.Testing Security Passkey)
 
 # 同じリポジトリのパッケージへの依存（接尾辞。依存先をカンマで並べる。無ければ空）。
 # Core.Data は Core.Cli を参照しない（_documents/コア化の方針.md）
@@ -35,6 +35,7 @@ declare -A EXPECTED_INTERNAL_DEPS=(
     [Cli]="Contracts"
     [Cli.Testing]="Cli,Contracts"
     [Security]=""
+    [Passkey]=""
 )
 
 fail=0
@@ -97,12 +98,12 @@ for s in "${EXPECTED[@]}"; do
 done
 
 # Core.Security は、CLI（ASP.NET Core を持たないプロセス）からも参照できることが存在理由。
-# フレームワーク参照と、Fido2 以外のパッケージへの依存が入っていたら失敗にする
+# 依存（パッケージ・フレームワーク）が 1 つでも入っていたら失敗にする
 security="$DIR/$PREFIX.Security.$VERSION.nupkg"
 if [ -f "$security" ]; then
     security_nuspec=$(unzip -p "$security" '*.nuspec' | tr -d '')
-    if printf '%s' "$security_nuspec" | sed 's/<dependency id="Fido2"[^>]*>//g' | grep -Eq '<dependency |<frameworkReference'; then
-        error "$PREFIX.Security: 許可していない依存（パッケージ・フレームワーク）が入っている。BCL と Fido2 だけに依存すること"
+    if printf '%s' "$security_nuspec" | grep -Eq '<dependency |<frameworkReference'; then
+        error "$PREFIX.Security: 依存（パッケージ・フレームワーク）が入っている。BCL だけに依存すること"
     fi
 fi
 

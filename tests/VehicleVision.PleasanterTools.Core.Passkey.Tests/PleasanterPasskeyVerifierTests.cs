@@ -5,7 +5,7 @@ using System.Text;
 using System.Text.Json;
 using NSec.Cryptography;
 
-namespace VehicleVision.PleasanterTools.Core.Security.Tests;
+namespace VehicleVision.PleasanterTools.Core.Passkey.Tests;
 
 public sealed class PleasanterPasskeyVerifierTests
 {

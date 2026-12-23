@@ -21,7 +21,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-PMC-Commercial
   Otp.NET 1.4.1 / MIT / https://www.nuget.org/packages/Otp.NET/1.4.1
     （TOTP の計算。https://github.com/kspearrin/Otp.NET/blob/master/LICENSE.txt を確認、参照日 2026-10-22）
   Fido2 4.3.3 / MIT / https://www.nuget.org/packages/Fido2/4.3.3
-    （パスキー（WebAuthn）の検証。Core.Web の管理画面と、Core.Security の本体に登録済みのパスキーの検証。Fido2NetLib。ライセンスは NuGet の licenseExpression（2026-12-23 に 4.3.3 の nuspec を再確認）と、
+    （パスキー（WebAuthn）の検証。Core.Web の管理画面と、Core.Passkey の本体に登録済みのパスキーの検証。Fido2NetLib。ライセンスは NuGet の licenseExpression（2026-12-23 に 4.3.3 の nuspec を再確認）と、
       https://github.com/passwordless-lib/fido2-net-lib/blob/master/LICENSE.txt（MIT License）を確認、参照日 2026-11-25。
       net8.0 と net10.0 に対応。推移的に Fido2.Models（MIT）・Microsoft.IdentityModel.JsonWebTokens（MIT）・
       System.Formats.Cbor（MIT）・NSec.Cryptography 25.4.0（MIT）を伴う。
