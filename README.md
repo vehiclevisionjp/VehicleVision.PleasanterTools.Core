@@ -80,7 +80,7 @@ Pleasanter のデータを外へ**出す**側は `…Feed`（AtomFeed・Calendar
 | `VehicleVision.PleasanterTools.Core.Data` | DB 接続・方言差・暗号化検査・マイグレーションと排他・適用／状態確認のコマンド |
 | `VehicleVision.PleasanterTools.Core.Web` | SAML の設定の読み取りと検証（Pleasanter の cookie による本人確認と SSO の設定は、[SessionLink][sessionlink] へ集約したため削除済み。Issue #290）、パスワード・TOTP・復旧コード・招待・権限表、`*_FILE` の秘密ファイルの読み取り（`SecretFiles`。0.5.0 で公開済み）、共有レート制限（`SharedRateLimiter`。0.5.0 で公開済み）と、同時実行・日（タイムゾーン）・メモリ内の数え・429／503／JSON-RPC の応答・メトリクスを足した共通のレートリミッター（0.7.0 で公開済み。[方針](_documents/Core.Web-共通化の方針.md#共通のレートリミッターissue-271親-137)） |
 | `VehicleVision.PleasanterTools.Core.Contracts` | 製品群で共通の値（終了コードの値・`VVPT_PLEASANTER_*` の環境変数名）。定数だけで、処理を持たない |
-| `VehicleVision.PleasanterTools.Core.Security` | 秘密の暗号化（`SecretProtector`。AES-256-GCM・`v2$` 書式）と、鍵ファイルへの安全な書き出し（`SecretKeyFile`・`SecretKeyCommand`。0.5.0 から）、許可・拒否の評価器（`AccessEvaluator`。拒否が許可に勝つ。0.7.0 から）、Windows 認証のログイン名規則（`WindowsLoginResolver`。0.7.0 から）。TOTP の照合（`TotpCode`）と、使用済みの時間枠・試行制限・1 回だけ使える票の契約とメモリの実装（`AttemptGuard` など。0.9.0 から）。BCL だけに依存し、ASP.NET Core を持たない CLI からも参照できる。0.4.0 から公開。`Core.Web` の `SecretProtector` は、これへ委譲する互換の型 |
+| `VehicleVision.PleasanterTools.Core.Security` | 秘密の暗号化（`SecretProtector`。AES-256-GCM・`v2$` 書式）と、鍵ファイルへの安全な書き出し（`SecretKeyFile`・`SecretKeyCommand`。0.5.0 から）、許可・拒否の評価器（`AccessEvaluator`。拒否が許可に勝つ。0.7.0 から）、Windows 認証のログイン名規則（`WindowsLoginResolver`。0.7.0 から）。TOTP の照合（`TotpCode`）と、使用済みの時間枠・試行制限・1 回だけ使える票の契約とメモリの実装（`AttemptGuard` など。0.9.0 から）。BCL だけに依存し、ASP.NET Core を持たない CLI からも参照できる。0.4.0 から公開 |
 | `VehicleVision.PleasanterTools.Core.Ldap` | LDAP の ID・パスワードの検証（検索用アカウントで DN を引いて再バインド）。LDAPS／StartTLS が必須で、証明書の検証は無効にできない。0.9.0 から公開 |
 | `VehicleVision.PleasanterTools.Core.Passkey` | Pleasanter 本体に登録済みのパスキーの検証（UV 必須・チャレンジは使い捨て）。本体の DB へは書かない。外部依存は `Fido2` だけ。0.9.0 から公開 |
 | `VehicleVision.PleasanterTools.Core.Cli` | CLI の共通部品（共通のオプション・出力・終了コードの合成・環境変数と API キーの読み取り・シェル補完）。[CLI の共通仕様書][cli-spec] |
@@ -154,7 +154,7 @@ preview.14 までの API からは破壊的変更で、0.1.0 はその後の形�
 |---|---|---|
 | `new PasswordHasher()` | `v1$反復$塩$ハッシュ` の 32・64 バイト | 同じ書式の PBKDF2-HMAC-SHA512、210000 回・塩 16 バイト・ハッシュ 64 バイト |
 | `new TotpService()` | 空白と ASCII ハイフンを除いた 6 桁の ASCII 数字、前後 1 枠 | 20 バイトの Base32 共有鍵、要素別にエスケープした登録 URI |
-| `new SecretProtector(base64Key)`（本体は `Core.Security`。`Core.Web` の同名の型は互換の委譲で、次の版から非推奨。1.0.0 までに削除） | 文脈つき `v1:`・`v2$`、文脈なしの旧 `v1$` | `Protect(plaintext, context)` による文脈必須の `v2$` のみ |
+| `new SecretProtector(base64Key)`（`Core.Security`） | 文脈つき `v1:`・`v2$`、文脈なしの旧 `v1$` | `Protect(plaintext, context)` による文脈必須の `v2$` のみ |
 
 パスワードは空・null を生成時に拒否し、検証時は不一致にします。保存値の反復は符号・空白なしの正数、
 塩は非空です。照合成功時に、回数が現行未満かハッシュが 32 バイトなら `NeedsRehash` を返します。
@@ -206,6 +206,9 @@ nuget.org へ配布します（`VehicleVision.PleasanterTools.Core.` で始ま�
 - 公開は、タグ `vX.Y.Z` の push で `release.yml` が行います（Trusted Publishing。API キーは持ちません）。
   手順は [`_documents/リリース手順書.md`][release-guide]
 - **nuget.org に出した版は削除できません**（非推奨にできるだけ）。壊したまま出すより、出さない方が安い
+- **次の版（未公開）には、破壊的変更があります。** `Core.Web` の非推奨の委譲型 `SecretProtector` を削除しました（Issue #234）。
+  `Core.Web.SecretProtector` を使っているコードは、`using VehicleVision.PleasanterTools.Core.Security;` の
+  `SecretProtector` へ置き換えてください。API・暗号文の書式・鍵は同じで、データの移行は要りません。
 - **安定版 0.9.0 を 2026-12-23 に公開しました**（タグ `v0.9.0`。パッケージ 10 本はすべて同じ版）。
   `Core.Ldap` と `Core.Passkey` を新しく公開し、`Core.Security` に TOTP の照合と試行制限の部品を追加しました。
   公開 API の追加です（破壊的変更はありません）。実物の Active Directory・Pleasanter 本体・認証器では未確認です。
