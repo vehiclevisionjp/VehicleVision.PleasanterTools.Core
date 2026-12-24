@@ -270,7 +270,10 @@ public sealed class RateLimitGuard
 
     private void LogRejection(RateLimitRejection rejection, string subject)
     {
-        var shown = _logRaw ? subject : RateLimitKey.Hash(subject, _salt)[..8];
+        // 対象は呼び出し側が渡す値なので、そのまま書く場合も改行を除く（ログの偽装を防ぐ）。
+        var shown = _logRaw
+            ? subject.Replace("\r", "", StringComparison.Ordinal).Replace("\n", "", StringComparison.Ordinal)
+            : RateLimitKey.Hash(subject, _salt)[..8];
         var now = _time.GetUtcNow();
         var logKey = $"{rejection.Kind}:{shown}";
         lock (_lastLogged)
