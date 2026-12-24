@@ -18,24 +18,28 @@ Core は共通部品で、[Core.Data][nuget-data]・[Core.Mail][nuget-mail]・[C
 ### ファミリーの一覧
 
 リポジトリ名は `vehiclevisionjp/VehicleVision.PleasanterTools.<名前>`。社内用 Template は非公開です。
-状態は公開済みの最新版、Core の利用は各リポジトリの `develop` の `.csproj` によります（2026-10-22 確認）。
-「なし」は Core.Data・Core.Mail・Core.Web の参照なし。「開発中」の説明は目的であり、提供済み機能の保証ではありません。
+状態は公開済みの最新版（GitHub のリリース。DotNetClient は nuget.org の版）、Core の利用は各リポジトリの `develop` の `.csproj` が
+直接参照する `Core.*` パッケージです（試験用の 2 つは除く）。2026-12-24 確認。版はその後も進みます。
 
 | リポジトリ | 何をするものか | 種別 | ライセンス | 状態 | Core の利用 |
 |---|---|---|---|---|---|
-| [Questionnaire][repo-questionnaire] | Pleasanter に回答を蓄積する Web アンケート・フォーム | アプリ | [デュアル][license-questionnaire] | v0.12.0 | Core.Data・Core.Mail・Core.Web |
-| [CalendarFeed][repo-calendarfeed] | Pleasanter のレコードを iCalendar の購読フィードとして公開 | アプリ | [デュアル][license-calendarfeed] | 開発中 | Core.Data・Core.Mail・Core.Web |
-| [AtomFeed][repo-atomfeed] | Pleasanter のレコードを Atom / RSS フィードとして公開 | アプリ | [デュアル][license-atomfeed] | 開発中 | Core.Data・Core.Mail・Core.Web |
-| [IdentityProvider][repo-identityprovider] | Pleasanter のユーザー情報で SAML / OpenID Connect の認証を提供 | アプリ | [デュアル][license-identityprovider] | 開発中 | Core.Data |
-| [McpOAuthWrapper][repo-mcpoauthwrapper] | Pleasanter の MCP サーバーへの OAuth 接続を提供 | アプリ | AGPL | v0.3.3 | なし |
-| [IndexCreator][repo-indexcreator] | Pleasanter のサイト構成に合わせた DB インデックスを管理 | ツール | AGPL | v0.3.1 | なし |
-| [CalendarStyleCreator][repo-calendarstylecreator] | Pleasanter のカレンダーに休日を表示する CSS を生成・配置 | ツール | AGPL | 開発中 | なし |
-| [BinaryMigrator][repo-binarymigrator] | 添付ファイルの保管先を Rds・Local・AzureBlob 間で移行 | ツール | [デュアル][license-binarymigrator] | 開発中 | なし |
-| [DatabaseConverter][repo-databaseconverter] | Pleasanter の DB を SQL Server・PostgreSQL・MySQL 間で変換 | ツール | [デュアル][license-databaseconverter] | 開発中 | なし |
-| [DotNetClient][repo-dotnetclient] | Pleasanter の標準 Web API を呼ぶ .NET クライアント | ライブラリ | LGPL | 開発中 | なし |
-| [FeedIngest][repo-feedingest] | RSS / Atom をインポートし、Pleasanter のレコードを作成・更新 | ツール | AGPL | 開発中 | なし |
-| [MailIngest][repo-mailingest] | POP3 / IMAP のメールをインポートし、Pleasanter のレコードを作成・更新 | ツール | [デュアル][license-mailingest] | 開発中 | なし |
-| [Core][repo-core] | 各ツールの DB・メール・Web・CLI・契約テストの共通部品 | ライブラリ | [デュアル][license-core] | v0.9.0 | 提供元 |
+| [Questionnaire][repo-questionnaire] | Pleasanter に回答を蓄積する Web アンケート・フォーム | アプリ | [デュアル][license-questionnaire] | v0.23.1 | Core.Data・Core.Mail・Core.Security・Core.Web |
+| [CalendarFeed][repo-calendarfeed] | Pleasanter のレコードを iCalendar の購読フィードとして公開 | アプリ | [デュアル][license-calendarfeed] | v2.0.1 | Core.Data・Core.Mail・Core.Security・Core.Web |
+| [AtomFeed][repo-atomfeed] | Pleasanter のレコードを Atom / RSS フィードとして公開 | アプリ | [デュアル][license-atomfeed] | v0.2.1 | Core.Data・Core.Mail・Core.Security・Core.Web |
+| [IdentityProvider][repo-identityprovider] | Pleasanter のユーザー情報で SAML / OpenID Connect の認証を提供 | アプリ | [デュアル][license-identityprovider] | v0.1.4 | Core.Data・Core.Security |
+| [McpOAuthWrapper][repo-mcpoauthwrapper] | Pleasanter の MCP サーバーへの OAuth 接続を提供 | アプリ | [デュアル][license-mcpoauthwrapper] | v0.7.0 | Core.Ldap・Core.Passkey・Core.Security |
+| [GoogleCalendarSync][repo-googlecalendarsync] | Pleasanter のレコードと Google カレンダーの予定を同期 | アプリ | [デュアル][license-googlecalendarsync] | v0.1.1 | Core.Data・Core.Mail・Core.Security・Core.Web |
+| [SiteTreeViewer][repo-sitetreeviewer] | Pleasanter のサイトツリーに権限などの設定を重ねて表示 | アプリ | [デュアル][license-sitetreeviewer] | v0.1.0 | Core.Data・Core.Web |
+| [IndexCreator][repo-indexcreator] | Pleasanter のサイト構成に合わせた DB インデックスを管理 | ツール | [デュアル][license-indexcreator] | v0.6.0 | なし |
+| [CalendarStyleCreator][repo-calendarstylecreator] | Pleasanter のカレンダーに休日を表示する CSS を生成・配置 | ツール | [デュアル][license-calendarstylecreator] | v0.2.0 | なし |
+| [BinaryMigrator][repo-binarymigrator] | 添付ファイルの保管先を Rds・Local・AzureBlob 間で移行 | ツール | [デュアル][license-binarymigrator] | v0.2.0 | なし |
+| [DatabaseConverter][repo-databaseconverter] | Pleasanter の DB を SQL Server・PostgreSQL・MySQL 間で変換 | ツール | [デュアル][license-databaseconverter] | v0.2.0 | なし |
+| [ExtensionsMigrator][repo-extensionsmigrator] | Pleasanter の拡張機能のファイル管理から Extensions テーブルへの移行を支援 | ツール | [デュアル][license-extensionsmigrator] | v0.1.0-preview.1 | なし |
+| [DotNetClient][repo-dotnetclient] | Pleasanter の標準 Web API を呼ぶ .NET クライアント | ライブラリ | [トリプル][license-dotnetclient] | v0.7.1 | Core.Contracts |
+| [SessionLink][repo-sessionlink] | Pleasanter のログインを別の .NET アプリから確認 | ライブラリ | [トリプル][license-sessionlink] | v0.8.0 | なし |
+| [FeedIngest][repo-feedingest] | RSS / Atom をインポートし、Pleasanter のレコードを作成・更新 | ツール | [デュアル][license-feedingest] | v0.1.0 | Core.Cli・Core.Contracts・Core.Data |
+| [MailIngest][repo-mailingest] | POP3 / IMAP のメールをインポートし、Pleasanter のレコードを作成・更新 | ツール | [デュアル][license-mailingest] | v0.1.0 | Core.Cli・Core.Contracts・Core.Data |
+| [Core][repo-core] | 各ツールの DB・メール・Web・CLI・認証・契約テストの共通部品 | ライブラリ | [デュアル][license-core] | v0.9.0 | 提供元 |
 | Template（社内テンプレート） | 新しいツールのひな形と共通の開発運用を提供 | ツール | AGPL | 開発中（社内用） | なし |
 
 ### 名前の付け方
@@ -45,11 +49,11 @@ Pleasanter のデータを外へ**出す**側は `…Feed`（AtomFeed・Calendar
 
 ### ライセンスの使い分け
 
-表の「デュアル」は **AGPL-3.0-or-later と商用の選択制**。業務インパクトが大きいツールで、有償提供の道を残します。
-「AGPL」は **AGPL-3.0-or-later 単独**。「LGPL」は **LGPL-3.0-or-later** で、
-DotNetClient をアプリへ組み込んで広く使ってもらうための選択です。
+表の「デュアル」は **AGPL-3.0-or-later と商用の選択制**です。
+「トリプル」は **LGPL-3.0-or-later・AGPL-3.0-or-later・商用の選択制**で、アプリへ組み込んで使うライブラリ
+（DotNetClient・SessionLink）が使います。LGPL を選べる利用者には条件があります。
 公開リポジトリは種類を問わず **CLA（貢献者許諾契約）の対象**とし、未整備のものへは順次導入します。
-商用ライセンスの相談先は、表の「デュアル」から辿れる各リポジトリの `LICENSING.md` を参照してください。
+選択の条件と商用ライセンスの相談先は、表から辿れる各リポジトリの `LICENSING.md` を参照してください。
 
 ### 共通の仕組み
 
@@ -60,7 +64,7 @@ DotNetClient をアプリへ組み込んで広く使ってもらうための選�
 | 依存の更新 | npm・NuGet は人が必要なときにまとめて更新します。GitHub Actions は Dependabot、脆弱性は監査と dependency-review が検知します。[運用の情報][family-operations] |
 | 設定の監査 | 共通の GitHub 設定やファイル・Core 参照版の差を読み取り専用で調べ、自動修復はしません。[監査の範囲][family-operations] |
 | 管理画面 | アプリ間で揃える認証・権限・設定などを定めています（各アプリへ反映中）。[共通仕様書][admin-spec] |
-| 契約テスト | Core.Web.Testing で管理画面の HTTP 契約を共有し、Questionnaire の試験で採用しています。[契約テストの方針][contract-policy] |
+| 契約テスト | Core.Web.Testing で管理画面の HTTP 契約を共有し、Questionnaire・SiteTreeViewer の試験が参照しています。[契約テストの方針][contract-policy] |
 
 ### 技術マニュアル
 
@@ -74,13 +78,13 @@ DotNetClient をアプリへ組み込んで広く使ってもらうための選�
 |---|---|
 | `VehicleVision.PleasanterTools.Core.Mail` | メール送信（SMTP / Amazon SES / Azure Communication Services）・設定の読み取り・送信ワーカー（`MailOutboxWorker`） |
 | `VehicleVision.PleasanterTools.Core.Data` | DB 接続・方言差・暗号化検査・マイグレーションと排他・適用／状態確認のコマンド |
-| `VehicleVision.PleasanterTools.Core.Web` | SAML の設定の読み取りと検証（Pleasanter の cookie による本人確認と SSO の設定は、[SessionLink][sessionlink] へ集約したため削除済み。Issue #290）、パスワード・TOTP・秘密の暗号化・復旧コード・招待・権限表、`*_FILE` の秘密ファイルの読み取り（`SecretFiles`。0.5.0 で公開済み）、共有レート制限（`SharedRateLimiter`。0.5.0 で公開済み）と、同時実行・日（タイムゾーン）・メモリ内の数え・429／503／JSON-RPC の応答・メトリクスを足した共通のレートリミッター（未公開。[方針](_documents/Core.Web-共通化の方針.md#共通のレートリミッターissue-271親-137)） |
+| `VehicleVision.PleasanterTools.Core.Web` | SAML の設定の読み取りと検証（Pleasanter の cookie による本人確認と SSO の設定は、[SessionLink][sessionlink] へ集約したため削除済み。Issue #290）、パスワード・TOTP・復旧コード・招待・権限表、`*_FILE` の秘密ファイルの読み取り（`SecretFiles`。0.5.0 で公開済み）、共有レート制限（`SharedRateLimiter`。0.5.0 で公開済み）と、同時実行・日（タイムゾーン）・メモリ内の数え・429／503／JSON-RPC の応答・メトリクスを足した共通のレートリミッター（0.7.0 で公開済み。[方針](_documents/Core.Web-共通化の方針.md#共通のレートリミッターissue-271親-137)） |
 | `VehicleVision.PleasanterTools.Core.Contracts` | 製品群で共通の値（終了コードの値・`VVPT_PLEASANTER_*` の環境変数名）。定数だけで、処理を持たない |
 | `VehicleVision.PleasanterTools.Core.Security` | 秘密の暗号化（`SecretProtector`。AES-256-GCM・`v2$` 書式）と、鍵ファイルへの安全な書き出し（`SecretKeyFile`・`SecretKeyCommand`。0.5.0 から）、許可・拒否の評価器（`AccessEvaluator`。拒否が許可に勝つ。0.7.0 から）、Windows 認証のログイン名規則（`WindowsLoginResolver`。0.7.0 から）。TOTP の照合（`TotpCode`）と、使用済みの時間枠・試行制限・1 回だけ使える票の契約とメモリの実装（`AttemptGuard` など。0.9.0 から）。BCL だけに依存し、ASP.NET Core を持たない CLI からも参照できる。0.4.0 から公開。`Core.Web` の `SecretProtector` は、これへ委譲する互換の型 |
 | `VehicleVision.PleasanterTools.Core.Ldap` | LDAP の ID・パスワードの検証（検索用アカウントで DN を引いて再バインド）。LDAPS／StartTLS が必須で、証明書の検証は無効にできない。0.9.0 から公開 |
 | `VehicleVision.PleasanterTools.Core.Passkey` | Pleasanter 本体に登録済みのパスキーの検証（UV 必須・チャレンジは使い捨て）。本体の DB へは書かない。外部依存は `Fido2` だけ。0.9.0 から公開 |
 | `VehicleVision.PleasanterTools.Core.Cli` | CLI の共通部品（共通のオプション・出力・終了コードの合成・環境変数と API キーの読み取り・シェル補完）。[CLI の共通仕様書][cli-spec] |
-| `VehicleVision.PleasanterTools.Core.Web.Testing` | 試験用。管理画面の HTTP 契約の xUnit 基底クラス。C1〜C5 は 0.1.0 に含まれる。追加の安全性契約は未公開 |
+| `VehicleVision.PleasanterTools.Core.Web.Testing` | 試験用。管理画面の HTTP 契約の xUnit 基底クラス。C1〜C5 と、安全性の契約（C7・C10・C12・C13・C14・C19・C20・C21）は 0.1.0 から、パスキーの契約は 0.3.0 から含まれる |
 | `VehicleVision.PleasanterTools.Core.Cli.Testing` | 試験用。CLI の契約テストの xUnit 基底クラス（ヘルプ・エラーの ASCII、結果の出力先、終了コード表など）。各ツールが自分のテストで回す |
 
 対応 RDBMS は SQL Server / PostgreSQL / MySQL（本番）と SQLite（簡易セットアップ・デバッグ用）です。
@@ -169,7 +173,7 @@ TOTP の不正な入力・共有鍵は不一致です。同じ時間枠の再使
 旧書式の詳細と各アプリの追随手順は
 [Core.Web 共通化の方針](_documents/Core.Web-共通化の方針.md#認証の基盤の共通化issue-92)を参照してください。
 
-### 共通のレートリミッター（Issue #271。次の版で公開予定）
+### 共通のレートリミッター（Issue #271。0.7.0 で公開）
 
 `Core.Web` に、複数台で数えを共有する固定窓（`SharedRateLimiter`）に加えて、**同時実行の制限・日の窓（タイムゾーン指定）・メモリ内の数え・
 429／503／JSON-RPC の応答・メトリクス・保管先の失敗時の方針（`LocalFallback`〔既定〕／`FailOpen`／`FailClosed`）**を追加します。既存の API と既定の挙動は変えません。
@@ -299,6 +303,10 @@ dotnet test
 [repo-dotnetclient]: https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.DotNetClient
 [repo-feedingest]: https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.FeedIngest
 [repo-mailingest]: https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.MailIngest
+[repo-googlecalendarsync]: https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.GoogleCalendarSync
+[repo-sitetreeviewer]: https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.SiteTreeViewer
+[repo-extensionsmigrator]: https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.ExtensionsMigrator
+[repo-sessionlink]: https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.SessionLink
 [repo-core]: https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.Core
 [sessionlink]: https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.SessionLink
 [license-questionnaire]: https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.Questionnaire/blob/develop/LICENSING.md
@@ -308,6 +316,15 @@ dotnet test
 [license-binarymigrator]: https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.BinaryMigrator/blob/develop/LICENSING.md
 [license-databaseconverter]: https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.DatabaseConverter/blob/develop/LICENSING.md
 [license-mailingest]: https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.MailIngest/blob/develop/LICENSING.md
+[license-mcpoauthwrapper]: https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.McpOAuthWrapper/blob/develop/LICENSING.md
+[license-googlecalendarsync]: https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.GoogleCalendarSync/blob/develop/LICENSING.md
+[license-sitetreeviewer]: https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.SiteTreeViewer/blob/develop/LICENSING.md
+[license-indexcreator]: https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.IndexCreator/blob/develop/LICENSING.md
+[license-calendarstylecreator]: https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.CalendarStyleCreator/blob/develop/LICENSING.md
+[license-extensionsmigrator]: https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.ExtensionsMigrator/blob/develop/LICENSING.md
+[license-dotnetclient]: https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.DotNetClient/blob/develop/LICENSING.md
+[license-sessionlink]: https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.SessionLink/blob/develop/LICENSING.md
+[license-feedingest]: https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.FeedIngest/blob/develop/LICENSING.md
 [license-core]: https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.Core/blob/develop/LICENSING.md
 [nuget-data]: https://www.nuget.org/packages/VehicleVision.PleasanterTools.Core.Data
 [nuget-mail]: https://www.nuget.org/packages/VehicleVision.PleasanterTools.Core.Mail
