@@ -202,6 +202,24 @@ public sealed class RateLimitGuardTests
     }
 
     [Fact]
+    public async Task ログに対象をそのまま書く場合も改行は除く()
+    {
+        var (guard, _, _, log) = Create(o =>
+        {
+            o.LogRawSubject = true;
+            o.AddRule("w", RateLimitScope.Subject, 1, RateWindow.Fixed(TimeSpan.FromMinutes(10)));
+        });
+
+        await guard.AcquireAsync("42\r\nforged");
+        await guard.AcquireAsync("42\r\nforged");
+
+        var message = Assert.Single(log.Entries).Message;
+        Assert.Contains("42forged", message, StringComparison.Ordinal);
+        Assert.DoesNotContain("\n", message, StringComparison.Ordinal);
+        Assert.DoesNotContain("\r", message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task 長い対象は鍵の最大長を超えないようハッシュにする()
     {
         var (guard, counter, _, _) = Create(o => o.AddRule("w", RateLimitScope.Subject, 1, RateWindow.Fixed(TimeSpan.FromMinutes(1))));
